@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MintVault</string>
+
+    <!-- Navigation & Top Bar -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_budgets">Budgets</string>
+    <string name="nav_goals">Goals</string>
+    <string name="nav_portfolio">Portfolio</string>
+    <string name="nav_settings">Settings</string>
+    <string name="title_savings_goals">Savings Goals</string>
+    <string name="fab_expense">Expense</string>
+    <string name="fab_new_goal">New Goal</string>
+    <string name="fab_add_stock">Add Stock</string>
+
+    <!-- Currencies -->
+    <string name="currency_usd">US Dollar</string>
+    <string name="currency_eur">Euro</string>
+    <string name="currency_gbp">British Pound</string>
+    <string name="currency_cad">Canadian Dollar</string>
+    <string name="currency_aud">Australian Dollar</string>
+    <string name="currency_jpy">Japanese Yen</string>
+
+    <!-- Overview -->
+    <string name="total_net_worth">TOTAL NET WORTH</string>
+    <string name="accounts">Accounts</string>
+    <string name="pill_cash">Cash</string>
+    <string name="pill_goals">Goals</string>
+    <string name="pill_stocks">Stocks</string>
+    <string name="pill_debt">Debt</string>
+    <string name="budget_alerts_count">BUDGET LIMIT ALERTS (%1$d)</string>
+    <string name="spending_month_header">%1$s SPENDING</string>
+    <string name="remaining_of_budget">%1$s remaining of %2$s budget</string>
+    <string name="over_monthly_budget">%1$s over monthly budget</string>
+    <string name="set_category_limits_hint">Set category limits and custom alert thresholds in Budgets.</string>
+    <string name="live_portfolio_header">LIVE PORTFOLIO · YAHOO FINANCE</string>
+    <string name="add_tickers_hint">Add tickers to track live stock values</string>
+    <string name="today_holdings_summary">Today %1$s · %2$d holdings</string>
+    <string name="recent_expenses">Recent Expenses</string>
+    <string name="log_expense">Log Expense</string>
+    <string name="no_expenses_month">No expenses logged this month</string>
+    <string name="no_expenses_month_sub">Create a budget category and log your first expense to see spending habits and limit alerts.</string>
+    <string name="log_first_expense">Log First Expense</string>
+    <string name="uncategorized">Uncategorized</string>
+    <string name="range_all">ALL</string>
+
+    <!-- Charts & Alerts -->
+    <string name="chart_empty_title">Net Worth Chart Awaits Your First Asset</string>
+    <string name="chart_empty_sub">Add a cash account, savings goal, or stock holding to begin tracking your wealth over time.</string>
+    <string name="chart_today_hint">Today · Drag to inspect as history grows</string>
+    <string name="chart_drag_hint">Drag chart to inspect</string>
+    <string name="pace_title">7-Day Spending Pace</string>
+    <string name="pace_day_label">Day %1$s: %2$s</string>
+    <string name="pace_avg_label">Avg %1$s/day</string>
+    <string name="alert_over_limit">OVER LIMIT</string>
+    <string name="alert_at_pct">ALERT %1$d%%</string>
+    <string name="alert_spent_of">%1$s spent of %2$s (%3$d%%)</string>
+
+    <!-- Budgets & Recurring -->
+    <string name="habits_header">%1$s HABITS</string>
+    <string name="spending_breakdown">Spending Breakdown</string>
+    <string name="category_short">Category</string>
+    <string name="spent_label">Spent</string>
+    <string name="donut_empty_hint">Log expenses to visualize how your spending distributes across categories.</string>
+    <string name="category_limits_alerts">Category Limits &amp; Alerts</string>
+    <string name="new_limit">+ New Limit</string>
+    <string name="no_budgets_title">No budget categories yet</string>
+    <string name="no_budgets_sub">Create categories with custom monthly limits and alert thresholds to stay ahead of overspending.</string>
+    <string name="create_first_budget">Create First Budget</string>
+    <string name="automatic_recurring_costs">Automatic Recurring Costs</string>
+    <string name="add_recurring_short">+ Recurring</string>
+    <string name="recurring_empty_title">Automate Rent, Subscriptions &amp; Bills</string>
+    <string name="recurring_empty_sub">Recurring costs log automatically on their due date.</string>
+    <string name="next_due">Next %1$s</string>
+    <string name="freq_weekly">Weekly</string>
+    <string name="freq_monthly">Monthly</string>
+    <string name="freq_yearly">Yearly</string>
+    <string name="monthly_expenses">Monthly Expenses</string>
+    <string name="filter_all">All</string>
+    <string name="no_expenses_recorded">No expenses recorded</string>
+    <string name="tap_log_expense_sub">Tap Log Expense to track spending in this month\'s ledger.</string>
+    <string name="amount_left">%1$s left</string>
+    <string name="amount_over">%1$s over</string>
+    <string name="tap_edit_threshold">Tap to edit threshold</string>
+
+    <!-- Goals -->
+    <string name="total_saved_goals">TOTAL SAVED IN GOALS</string>
+    <string name="goals_empty_header_sub">Set targets for emergency funds, travel, or milestones</string>
+    <string name="goals_summary_line">%1$d active · %2$d completed · Target %3$s</string>
+    <string name="create_custom_goal">Create Custom Goal</string>
+    <string name="no_goals_title">No savings goals yet</string>
+    <string name="no_goals_sub">Define custom targets with target dates and allocate contributions anytime to watch your wealth milestones grow.</string>
+    <string name="add_first_goal">Add First Goal</string>
+    <string name="target_reached">Target Reached</string>
+    <string name="goal_due_pace">Due %1$s · %2$s/mo</string>
+    <string name="goal_left_to_reach">%1$s left to reach goal</string>
+    <string name="withdraw">Withdraw</string>
+    <string name="contribute">Contribute</string>
+
+    <!-- Portfolio -->
+    <string name="investment_portfolio">INVESTMENT PORTFOLIO</string>
+    <string name="day_change">Day Change</string>
+    <string name="total_return">Total Return</string>
+    <string name="add_ticker">Add Ticker</string>
+    <string name="retry">Retry</string>
+    <string name="offline_cached_prices">Offline · Cached prices</string>
+    <string name="portfolio_allocation">Portfolio Allocation</string>
+    <string name="no_holdings_title">No stock holdings tracked yet</string>
+    <string name="no_holdings_sub">Search any ticker (AAPL, VOO, MSFT, NVDA) to track live market prices, 1M charts, and portfolio contribution to your Net Worth.</string>
+    <string name="add_first_stock">Add First Stock</string>
+    <string name="live_price">Live Price</string>
+    <string name="shares_avg_line">%1$s sh · Avg %2$s</string>
+
+    <!-- Settings -->
+    <string name="language_section">LANGUAGE</string>
+    <string name="language_section_sub">Native system language by default, or pick any language</string>
+    <string name="system_default">System Default</string>
+    <string name="system_default_sub">Follows your device\'s native language</string>
+    <string name="euro_languages_badge">Euro · All 24 EU languages supported</string>
+    <string name="theme_colors_section">THEME &amp; COLORS</string>
+    <string name="theme_colors_sub">Choose your studio palette and accent colors</string>
+    <string name="notifications_section">NOTIFICATIONS</string>
+    <string name="expense_notifications_title">Added Expense Notifications</string>
+    <string name="expense_notifications_sub">Send a notification whenever you log an expense or a recurring cost runs automatically.</string>
+    <string name="threshold_alerts_title">Budget Threshold Alerts</string>
+    <string name="threshold_alerts_sub">Send a local warning alert when an expense crosses a category\'s custom % threshold.</string>
+    <string name="notification_denied_note">Notification permission was denied; in-app warning banners and confirmations remain active.</string>
+    <string name="display_currency_section">DISPLAY CURRENCY</string>
+    <string name="display_currency_sub">Budgets, Net Worth, and Stock Conversions</string>
+    <string name="local_storage_title">On-Device Private Storage</string>
+    <string name="local_storage_sub">Your expenses, recurring bills, budgets, savings goals, and portfolio holdings are saved locally on this device with no sign-in required. Only stock ticker queries are sent to Yahoo Finance.</string>
+    <string name="cash_and_debt">Cash &amp; Debt</string>
+    <string name="clear_data">Clear Data</string>
+    <string name="clear_confirm_title">Clear all local data?</string>
+    <string name="clear_confirm_body">This permanently deletes all saved budgets, expenses, recurring costs, savings goals, accounts, stock holdings, and net worth history on this device.</string>
+    <string name="clear_everything">Clear Everything</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+
+    <!-- Modals -->
+    <string name="new_budget_category">New Budget Category</string>
+    <string name="edit_budget_category">Edit Budget Category</string>
+    <string name="category_name_label">Category Name</string>
+    <string name="monthly_limit_label">Monthly Limit (%1$s)</string>
+    <string name="custom_alert_threshold">Custom Alert Threshold</string>
+    <string name="alert_triggers_at_amount">Alert triggers at %1$s spent</string>
+    <string name="alert_triggers_at_pct">Alert triggers when spending reaches %1$d%% of limit</string>
+    <string name="icon_label">Icon</string>
+    <string name="accent_color_label">Accent Color</string>
+    <string name="create_budget">Create Budget</string>
+    <string name="save_changes">Save Changes</string>
+    <string name="log_monthly_expense">Log Monthly Expense</string>
+    <string name="need_category_first">You need at least one budget category before logging an expense.</string>
+    <string name="create_budget_category">Create a Budget Category</string>
+    <string name="amount_label">Amount (%1$s)</string>
+    <string name="budget_category_label">Budget Category</string>
+    <string name="merchant_note_label">Merchant or Note (optional)</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="two_days_ago">2 Days Ago</string>
+    <string name="or_recurring_cost">Or set up an automatic recurring cost</string>
+    <string name="save_expense">Save Expense</string>
+    <string name="new_recurring_cost">New Recurring Cost</string>
+    <string name="edit_recurring_cost">Edit Recurring Cost</string>
+    <string name="recurring_name_label">Bill or Subscription Name (e.g. Rent, Gym)</string>
+    <string name="frequency_label">Frequency</string>
+    <string name="first_charge_date">First Charge Date</string>
+    <string name="start_today">Start Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="in_one_week">In 1 Week</string>
+    <string name="next_month">Next Month</string>
+    <string name="automate_cost">Automate Cost</string>
+    <string name="new_savings_goal">New Savings Goal</string>
+    <string name="edit_savings_goal">Edit Savings Goal</string>
+    <string name="goal_name_label">Goal Name (e.g., Emergency Fund)</string>
+    <string name="target_label">Target (%1$s)</string>
+    <string name="saved_label">Saved (%1$s)</string>
+    <string name="target_horizon">Target Horizon (Optional)</string>
+    <string name="flexible">Flexible</string>
+    <string name="three_months">3 Months</string>
+    <string name="six_months">6 Months</string>
+    <string name="one_year">1 Year</string>
+    <string name="two_years">2 Years</string>
+    <string name="create_goal">Create Goal</string>
+    <string name="current_saved_line">Current saved: %1$s</string>
+    <string name="contribute_plus">Contribute (+)</string>
+    <string name="withdraw_minus">Withdraw (-)</string>
+    <string name="add_to_goal">Add to Goal</string>
+    <string name="withdraw_funds">Withdraw Funds</string>
+    <string name="add_stock_holding">Add Stock / ETF Holding</string>
+    <string name="edit_ticker">Edit %1$s</string>
+    <string name="search_ticker_label">Search Ticker or Company (e.g. AAPL, VOO)</string>
+    <string name="shares_label">Shares</string>
+    <string name="avg_cost_label">Avg Cost / Share</string>
+    <string name="yahoo_sync_hint">Live quote &amp; 1-month chart will sync automatically from Yahoo Finance.</string>
+    <string name="fetch_quote_save">Fetch Quote &amp; Save</string>
+    <string name="update_holding">Update Holding</string>
+    <string name="cash_assets_liabilities">Cash Assets &amp; Liabilities</string>
+    <string name="accounts_net_worth_hint">These balances combine with your Savings Goals and live Stock Portfolio to calculate your Net Worth.</string>
+    <string name="cash_asset_plus">Cash / Asset (+)</string>
+    <string name="debt_liability_minus">Debt / Liability (-)</string>
+    <string name="account_name_label">Account Name</string>
+    <string name="balance_label">Balance</string>
+    <string name="add_account">Add Account</string>
+    <string name="cash_asset">Cash Asset</string>
+    <string name="liability">Liability</string>
+
+    <!-- Notifications & Channels -->
+    <string name="alert_channel_name">Budget Limit Alerts</string>
+    <string name="alert_channel_desc">Alerts when spending reaches your custom category threshold or exceeds 100%.</string>
+    <string name="expense_channel_name">Added Expense Notifications</string>
+    <string name="expense_channel_desc">Instant confirmation whenever an expense is logged or a recurring cost runs.</string>
+    <string name="notif_recurring_logged">Recurring cost logged: %1$s</string>
+    <string name="notif_expense_added">Expense added: %1$s</string>
+    <string name="notif_budget_exceeded">%1$s budget exceeded (%2$d%%)</string>
+    <string name="notif_budget_threshold">%1$s reached %2$d%% (alert at %3$d%%)</string>
+    <string name="notif_spent_of_limit">Spent %1$s of %2$s monthly limit.</string>
+
+    <!-- Errors & Messages -->
+    <string name="error_invalid_amount">Please enter a valid positive amount.</string>
+    <string name="error_empty_name">Please enter a name.</string>
+    <string name="error_invalid_shares">Please enter a valid share count.</string>
+    <string name="error_invalid_symbol">Please enter a stock ticker symbol.</string>
+
+    <!-- Income Slot -->
+    <string name="income_month_header">%1$s INCOME</string>
+    <string name="monthly_income">Monthly Income</string>
+    <string name="income_short">Income</string>
+    <string name="add_income">Add Income</string>
+    <string name="edit_income">Edit Income</string>
+    <string name="add_income_short">+ Income</string>
+    <string name="net_cash_flow_label">Net Cash Flow</string>
+    <string name="net_cash_flow_summary">Net Cash Flow: %1$s</string>
+    <string name="tap_add_income_hint">Tap to log your salary, freelance, or side income to track net cash flow.</string>
+    <string name="no_income_title">Add Your Monthly Income</string>
+    <string name="no_income_sub">Log salary, freelance, or dividends to track monthly net cash flow.</string>
+    <string name="income_source_label">Income Source (e.g. Salary, Freelance)</string>
+    <string name="save_income">Save Income</string>
+    <string name="income_added_msg">Income saved: %1$s</string>
+    <string name="preset_salary">Salary</string>
+    <string name="preset_freelance">Freelance</string>
+    <string name="preset_bonus">Bonus</string>
+    <string name="preset_dividends">Dividends</string>
+
+    <!-- Debts & Loans -->
+    <string name="debts_and_loans">Debts &amp; Loans</string>
+    <string name="add_debt_short">+ Debt / Loan</string>
+    <string name="add_debt_title">Add Debt or Loan</string>
+    <string name="edit_debt_title">Edit Debt / Loan</string>
+    <string name="no_debts_title">Track Mortgage, Car &amp; Student Loans</string>
+    <string name="no_debts_sub">Add mortgages, car loans, student loans, or credit cards to track total debt in your Net Worth.</string>
+    <string name="debt_name_label">Debt or Loan Name (e.g. Mortgage)</string>
+    <string name="remaining_balance_label">Remaining Balance (%1$s)</string>
+    <string name="total_debt_label">Total Debt</string>
+    <string name="save_debt">Save Debt</string>
+    <string name="preset_mortgage">Mortgage</string>
+    <string name="preset_car_loan">Car Loan</string>
+    <string name="preset_student_loan">Student Loan</string>
+    <string name="preset_credit_card">Credit Card</string>
+    <string name="preset_personal_loan">Personal Loan</string>
+    <string name="preset_other_debt">Other Debt</string>
+    <string name="monthly_payment_label">Monthly Payment (%1$s)</string>
+    <string name="monthly_payments_total">Monthly Payments</string>
+    <string name="payment_per_month">Payment: %1$s / mo</string>
+    <string name="pay_action">Pay</string>
+    <string name="make_payment_title">Record Debt Payment</string>
+    <string name="payment_amount_label">Payment Amount (%1$s)</string>
+    <string name="current_balance_line">Current balance: %1$s</string>
+    <string name="pay_full_balance">Pay Off Full</string>
+    <string name="log_as_budget_expense">Also log as monthly expense</string>
+    <string name="confirm_payment">Record Payment</string>
+    <string name="debt_payment_recorded_msg">Payment recorded: %1$s</string>
+
+    <!-- Language Dropdown, Exact Dates & Bi-weekly -->
+    <string name="language_dropdown_label">App Language</string>
+    <string name="freq_biweekly">Bi-weekly</string>
+    <string name="no_date_selected">No scheduled date</string>
+    <string name="pick_custom_date">Pick custom date…</string>
+    <string name="clear_scheduled_date">Clear date</string>
+    <string name="confirm_date">Confirm</string>
+    <string name="exact_payment_date_label">Exact Payment Date</string>
+    <string name="debt_payment_amount_label">Payment per Cycle (%1$s)</string>
+
+    <!-- Debt Payoff Goals -->
+    <string name="payoff_goal_prefix">Pay off</string>
+    <string name="goal_type_savings">Savings Goal</string>
+    <string name="goal_type_debt_payoff">Debt Payoff</string>
+    <string name="custom_debt_goal">Custom Debt Payoff</string>
+    <string name="link_debt_label">Link Existing Debt (Optional)</string>
+    <string name="debt_total_target_label">Total to Pay Off (%1$s)</string>
+    <string name="paid_so_far_label">Paid So Far (%1$s)</string>
+    <string name="planned_payment_label">Planned Payment (%1$s)</string>
+    <string name="paid_off_in_full_badge">Paid Off in Full</string>
+    <string name="payments_needed_preview">%1$d payments of %2$s needed to pay off in full</string>
+    <string name="payments_left_summary">%1$d payments left · %2$s/payment</string>
+    <string name="debt_payoff_badge">Debt Payoff</string>
+    <string name="record_payment_short">Record Payment</string>
+
+    <!-- Customizable Overview Widgets -->
+    <string name="pick_widget_title">Pick Your Widget</string>
+    <string name="pick_widget_sub">Choose which widgets appear below Total Net Worth</string>
+    <string name="widget_standard_badge">Standard · Always shown</string>
+    <string name="widget_monthly_income_title">Monthly Income</string>
+    <string name="widget_monthly_income_sub">Monthly earnings and net cash flow summary</string>
+    <string name="widget_monthly_budget_title">Monthly Spending &amp; Budget</string>
+    <string name="widget_monthly_budget_sub">Progress bar against total monthly budget</string>
+    <string name="widget_budget_alerts_title">Budget Limit Alerts</string>
+    <string name="widget_budget_alerts_sub">Warnings when categories cross thresholds</string>
+    <string name="widget_live_portfolio_title">Live Portfolio</string>
+    <string name="widget_live_portfolio_sub">Real-time stock value and daily change</string>
+    <string name="widget_debts_title">Debts &amp; Loans</string>
+    <string name="widget_debts_sub">Total debt, recurring payments, and next due date</string>
+    <string name="widget_goals_title">Goals &amp; Payoff Progress</string>
+    <string name="widget_goals_sub">Savings milestones and remaining debt payments</string>
+    <string name="widget_recent_expenses_title">Recent Expenses</string>
+    <string name="widget_recent_expenses_sub">Latest 5 logged transactions this month</string>
+    <string name="reset_overview_default">Reset to Net Worth Only</string>
+    <string name="customize_overview_title">Customize Overview</string>
+    <string name="customize_overview_sub">Only Total Net Worth is shown · Pick widgets to add</string>
+    <string name="widgets_active_count">%1$d custom widgets active</string>
+    <string name="pick_widget_button">Pick Your Widget</string>
+    <string name="all_budgets_on_track">All budget categories are on track</string>
+    <string name="no_debts_overview">No debts or loans added yet. Tap to add in Budgets.</string>
+    <string name="no_goals_overview">No savings or payoff goals yet. Tap to add in Goals.</string>
+    <string name="next_debt_due_line">Next due: %1$s on %2$s</string>
+
+    <!-- Multi-Currency Accounts, Debt Already Paid & Compact Net Worth -->
+    <string name="already_paid_label">Already Paid (%1$s)</string>
+    <string name="also_track_debt_in_goals">Also add to Savings Goals (auto-reduces on payment)</string>
+    <string name="synced_with_savings_goals">Synced with Savings Goals · remaining drops after each payment</string>
+    <string name="account_currency_label">Account Currency</string>
+    <string name="debt_currency_label">Debt Currency</string>
+    <string name="paid_progress_summary">Paid %1$s of %2$s (%3$d%%)</string>
+    <string name="account_balance_saved">Account balance saved</string>
+    <string name="debt_saved_and_goal_synced">Debt saved and added to Savings Goals</string>
+    <string name="update_account">Update Account</string>
+    <string name="edit_account_hint">Tap any account below to edit currency or balance</string>
+    <string name="travel_wallets_label">Account Currencies</string>
+    <string name="remaining_debt_to_pay_off">%1$s remaining to pay off</string>
+    <string name="approx_display_equivalent">≈ %1$s</string>
+    <string name="display_currency_dropdown_label">Display Currency</string>
+    <string name="exact_net_worth_tap_hint">Exact: %1$s</string>
+</resources>

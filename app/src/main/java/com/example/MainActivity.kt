@@ -1,0 +1,667 @@
+package com.example
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.data.local.BudgetCategoryEntity
+import com.example.data.local.IncomeEntity
+import com.example.data.local.RecurringExpenseEntity
+import com.example.data.local.SavingsGoalEntity
+import com.example.data.local.StockHoldingEntity
+import com.example.data.local.WealthAccountEntity
+import com.example.notifications.BudgetAlertNotifier
+import com.example.ui.components.AddEditBudgetSheet
+import com.example.ui.components.AddEditDebtSheet
+import com.example.ui.components.AddEditGoalSheet
+import com.example.ui.components.AddEditHoldingSheet
+import com.example.ui.components.AddEditIncomeSheet
+import com.example.ui.components.AddEditRecurringExpenseSheet
+import com.example.ui.components.AddExpenseSheet
+import com.example.ui.components.ContributeGoalSheet
+import com.example.ui.components.ManageAccountsSheet
+import com.example.ui.components.PayDebtSheet
+import com.example.ui.components.PickOverviewWidgetSheet
+import com.example.ui.screens.BudgetsScreen
+import com.example.ui.screens.GoalsScreen
+import com.example.ui.screens.OverviewScreen
+import com.example.ui.screens.PortfolioScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.MintVaultTheme
+import com.example.ui.viewmodel.MainFinanceViewModel
+import java.util.Locale
+
+private const val ROUTE_OVERVIEW = "overview"
+private const val ROUTE_BUDGETS = "budgets"
+private const val ROUTE_GOALS = "goals"
+private const val ROUTE_PORTFOLIO = "portfolio"
+private const val ROUTE_SETTINGS = "settings"
+
+private data class NavTab(
+    val route: String,
+    @param:StringRes val labelResId: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MintVaultRoot()
+        }
+    }
+}
+
+@Composable
+fun MintVaultRoot(
+    viewModel: MainFinanceViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val baseContext = LocalContext.current
+    val activityResultOwner = LocalActivityResultRegistryOwner.current
+    val backPressedOwner = LocalOnBackPressedDispatcherOwner.current
+    val localizedContext = remember(baseContext, state.preferences.language) {
+        val locale = state.preferences.language.resolveLocale()
+        Locale.setDefault(locale)
+        state.preferences.language.createLocalizedContext(baseContext)
+    }
+    val providedValues = buildList {
+        add(LocalContext provides localizedContext)
+        add(LocalConfiguration provides localizedContext.resources.configuration)
+        if (activityResultOwner != null) {
+            add(LocalActivityResultRegistryOwner provides activityResultOwner)
+        }
+        if (backPressedOwner != null) {
+            add(LocalOnBackPressedDispatcherOwner provides backPressedOwner)
+        }
+    }.toTypedArray()
+
+    CompositionLocalProvider(*providedValues) {
+        MintVaultTheme(themePreset = state.preferences.themePreset) {
+            MintVaultApp(viewModel = viewModel)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MintVaultApp(
+    viewModel: MainFinanceViewModel
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val isSearchingTickers by viewModel.isSearchingTickers.collectAsStateWithLifecycle()
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: ROUTE_OVERVIEW
+    val snackbarHostState = remember { SnackbarHostState() }
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val notifier = remember(context) { BudgetAlertNotifier(context) }
+
+    var showExpenseSheet by remember { mutableStateOf(false) }
+    var incomeSheetState by remember { mutableStateOf<Pair<Boolean, IncomeEntity?>>(false to null) }
+    var debtSheetState by remember { mutableStateOf<Pair<Boolean, WealthAccountEntity?>>(false to null) }
+    var payDebtTarget by remember { mutableStateOf<WealthAccountEntity?>(null) }
+    var budgetSheetState by remember { mutableStateOf<Pair<Boolean, BudgetCategoryEntity?>>(false to null) }
+    var recurringSheetState by remember { mutableStateOf<Pair<Boolean, RecurringExpenseEntity?>>(false to null) }
+    var goalSheetState by remember { mutableStateOf<Pair<Boolean, SavingsGoalEntity?>>(false to null) }
+    var contributeSheetState by remember { mutableStateOf<Pair<SavingsGoalEntity, Boolean>?>(null) }
+    var holdingSheetState by remember { mutableStateOf<Pair<Boolean, StockHoldingEntity?>>(false to null) }
+    var showAccountsSheet by remember { mutableStateOf(false) }
+    var showPickWidgetsSheet by remember { mutableStateOf(false) }
+    var askedNotificationOnce by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* If granted, subsequent notifications will post to the system tray. */ }
+
+    fun ensureNotificationPermissionIfEnabled() {
+        if (
+            !askedNotificationOnce &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            (state.preferences.expenseNotificationsEnabled || state.preferences.notificationsEnabled) &&
+            !notifier.hasPermission()
+        ) {
+            askedNotificationOnce = true
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.uiMessages.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val tabs = remember {
+        listOf(
+            NavTab(ROUTE_OVERVIEW, R.string.nav_overview, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard),
+            NavTab(ROUTE_BUDGETS, R.string.nav_budgets, Icons.Rounded.PieChart, Icons.Outlined.PieChart),
+            NavTab(ROUTE_GOALS, R.string.nav_goals, Icons.Rounded.Savings, Icons.Outlined.Savings),
+            NavTab(
+                ROUTE_PORTFOLIO,
+                R.string.nav_portfolio,
+                Icons.AutoMirrored.Rounded.ShowChart,
+                Icons.AutoMirrored.Outlined.ShowChart
+            )
+        )
+    }
+
+    fun navigateToTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    val showChrome = currentRoute != ROUTE_SETTINGS
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (useRail && showChrome) {
+                NavigationRail(
+                    containerColor = colors.surface,
+                    contentColor = colors.onSurface
+                ) {
+                    Spacer(modifier = Modifier.weight(0.2f))
+                    tabs.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        val tabLabel = stringResource(tab.labelResId)
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { navigateToTab(tab.route) },
+                            icon = {
+                                val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+                                if (tab.route == ROUTE_BUDGETS && state.activeAlerts.isNotEmpty()) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(containerColor = colors.tertiary) {
+                                                Text(state.activeAlerts.size.toString())
+                                            }
+                                        }
+                                    ) {
+                                        Icon(icon, contentDescription = tabLabel)
+                                    }
+                                } else {
+                                    Icon(icon, contentDescription = tabLabel)
+                                }
+                            },
+                            label = { Text(tabLabel) },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = colors.primary,
+                                selectedTextColor = colors.primary,
+                                indicatorColor = colors.primaryContainer,
+                                unselectedIconColor = colors.onSurfaceVariant,
+                                unselectedTextColor = colors.onSurfaceVariant
+                            )
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                containerColor = colors.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                topBar = {
+                    if (showChrome) {
+                        TopAppBar(
+                            title = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = when (currentRoute) {
+                                            ROUTE_BUDGETS -> stringResource(R.string.nav_budgets)
+                                            ROUTE_GOALS -> stringResource(R.string.title_savings_goals)
+                                            ROUTE_PORTFOLIO -> stringResource(R.string.nav_portfolio)
+                                            else -> stringResource(R.string.app_name)
+                                        },
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = colors.onSurface
+                                    )
+                                    if (currentRoute == ROUTE_OVERVIEW) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = state.preferences.displayCurrency.code,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.primary
+                                        )
+                                    }
+                                }
+                            },
+                            actions = {
+                                IconButton(
+                                    onClick = { navController.navigate(ROUTE_SETTINGS) },
+                                    modifier = Modifier.testTag("settings_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = stringResource(R.string.nav_settings),
+                                        tint = colors.onSurface
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = colors.background,
+                                titleContentColor = colors.onSurface
+                            )
+                        )
+                    }
+                },
+                bottomBar = {
+                    if (!useRail && showChrome) {
+                        NavigationBar(
+                            containerColor = colors.surface,
+                            tonalElevation = 0.dp
+                        ) {
+                            tabs.forEach { tab ->
+                                val selected = currentRoute == tab.route
+                                val tabLabel = stringResource(tab.labelResId)
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { navigateToTab(tab.route) },
+                                    modifier = Modifier.testTag("nav_${tab.route}"),
+                                    icon = {
+                                        val icon = if (selected) tab.selectedIcon else tab.unselectedIcon
+                                        if (tab.route == ROUTE_BUDGETS && state.activeAlerts.isNotEmpty()) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge(containerColor = colors.tertiary) {
+                                                        Text(state.activeAlerts.size.toString())
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(icon, contentDescription = tabLabel)
+                                            }
+                                        } else {
+                                            Icon(icon, contentDescription = tabLabel)
+                                        }
+                                    },
+                                    label = { Text(tabLabel) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = colors.primary,
+                                        selectedTextColor = colors.primary,
+                                        indicatorColor = colors.primaryContainer,
+                                        unselectedIconColor = colors.onSurfaceVariant,
+                                        unselectedTextColor = colors.onSurfaceVariant
+                                    )
+                                )
+                            }
+                        }
+                    }
+                },
+                floatingActionButton = {
+                    if (showChrome) {
+                        val (fabLabel, fabAction) = when (currentRoute) {
+                            ROUTE_GOALS -> stringResource(R.string.fab_new_goal) to { goalSheetState = true to null }
+                            ROUTE_PORTFOLIO -> stringResource(R.string.fab_add_stock) to {
+                                viewModel.clearTickerSearch()
+                                holdingSheetState = true to null
+                            }
+                            else -> stringResource(R.string.fab_expense) to {
+                                ensureNotificationPermissionIfEnabled()
+                                showExpenseSheet = true
+                            }
+                        }
+                        ExtendedFloatingActionButton(
+                            onClick = fabAction,
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary,
+                            modifier = Modifier.testTag("primary_fab")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = fabLabel,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(fabLabel, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                NavHost(
+                    navController = navController,
+                    startDestination = ROUTE_OVERVIEW,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                ) {
+                    composable(ROUTE_OVERVIEW) {
+                        OverviewScreen(
+                            state = state,
+                            onSelectRange = viewModel::selectNetWorthRange,
+                            onManageAccounts = { showAccountsSheet = true },
+                            onOpenBudgets = { navigateToTab(ROUTE_BUDGETS) },
+                            onOpenGoals = { navigateToTab(ROUTE_GOALS) },
+                            onOpenPortfolio = { navigateToTab(ROUTE_PORTFOLIO) },
+                            onAddExpense = {
+                                ensureNotificationPermissionIfEnabled()
+                                showExpenseSheet = true
+                            },
+                            onAddIncome = { incomeSheetState = true to null },
+                            onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) },
+                            onCustomizeWidgets = { showPickWidgetsSheet = true }
+                        )
+                    }
+                    composable(ROUTE_BUDGETS) {
+                        BudgetsScreen(
+                            state = state,
+                            onAddCategory = { budgetSheetState = true to null },
+                            onEditCategory = { cat -> budgetSheetState = true to cat },
+                            onAddExpense = {
+                                ensureNotificationPermissionIfEnabled()
+                                showExpenseSheet = true
+                            },
+                            onDeleteExpense = viewModel::deleteExpense,
+                            onAddIncome = { incomeSheetState = true to null },
+                            onEditIncome = { inc -> incomeSheetState = true to inc },
+                            onDeleteIncome = viewModel::deleteIncome,
+                            onAddDebt = { debtSheetState = true to null },
+                            onEditDebt = { debt -> debtSheetState = true to debt },
+                            onPayDebt = { debt -> payDebtTarget = debt },
+                            onDeleteDebt = viewModel::deleteWealthAccount,
+                            onAddRecurring = {
+                                ensureNotificationPermissionIfEnabled()
+                                recurringSheetState = true to null
+                            },
+                            onEditRecurring = { rec -> recurringSheetState = true to rec },
+                            onToggleRecurringActive = viewModel::toggleRecurringExpenseActive
+                        )
+                    }
+                    composable(ROUTE_GOALS) {
+                        GoalsScreen(
+                            state = state,
+                            onCreateGoal = { goalSheetState = true to null },
+                            onEditGoal = { goal -> goalSheetState = true to goal },
+                            onAdjustGoal = { goal, contribute -> contributeSheetState = goal to contribute }
+                        )
+                    }
+                    composable(ROUTE_PORTFOLIO) {
+                        PortfolioScreen(
+                            state = state,
+                            onAddHolding = {
+                                viewModel.clearTickerSearch()
+                                holdingSheetState = true to null
+                            },
+                            onEditHolding = { holding ->
+                                viewModel.clearTickerSearch()
+                                holdingSheetState = true to holding
+                            },
+                            onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) }
+                        )
+                    }
+                    composable(ROUTE_SETTINGS) {
+                        SettingsScreen(
+                            state = state,
+                            onSelectLanguage = viewModel::setLanguage,
+                            onSelectTheme = viewModel::setThemePreset,
+                            onSelectCurrency = viewModel::setDisplayCurrency,
+                            onToggleNotifications = viewModel::setNotificationsEnabled,
+                            onToggleExpenseNotifications = viewModel::setExpenseNotificationsEnabled,
+                            onManageAccounts = { showAccountsSheet = true },
+                            onClearAllData = viewModel::clearAllData,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showExpenseSheet) {
+        AddExpenseSheet(
+            categories = state.categories,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onCreateCategoryFirst = { budgetSheetState = true to null },
+            onMakeRecurringInstead = { recurringSheetState = true to null },
+            onSave = { catId, amount, note, ts ->
+                viewModel.logExpense(catId, amount, note, ts)
+            },
+            onDismiss = { showExpenseSheet = false }
+        )
+    }
+
+    if (incomeSheetState.first) {
+        AddEditIncomeSheet(
+            existing = incomeSheetState.second,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onSave = { id, sourceName, amount, ts ->
+                viewModel.saveIncome(id, sourceName, amount, ts)
+            },
+            onDelete = viewModel::deleteIncome,
+            onDismiss = { incomeSheetState = false to null }
+        )
+    }
+
+    if (debtSheetState.first) {
+        val editingDebt = debtSheetState.second
+        val hasLinkedGoal = editingDebt != null && state.savingsGoals.any { it.linkedDebtId == editingDebt.id }
+        AddEditDebtSheet(
+            existing = editingDebt,
+            hasLinkedGoal = hasLinkedGoal,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onSave = { id, name, balanceNative, currencyCode, alreadyPaidNative, monthlyPaymentNative, paymentFrequency, nextPaymentDateMillis, alsoTrackInGoals ->
+                viewModel.saveWealthAccount(
+                    existingId = id,
+                    name = name,
+                    accountType = WealthAccountEntity.TYPE_LIABILITY_DEBT,
+                    balanceInAccountCurrency = balanceNative,
+                    currencyCode = currencyCode,
+                    alreadyPaidInAccountCurrency = alreadyPaidNative,
+                    monthlyPaymentInAccountCurrency = monthlyPaymentNative,
+                    paymentFrequency = paymentFrequency,
+                    nextPaymentDateMillis = nextPaymentDateMillis,
+                    alsoTrackInGoals = alsoTrackInGoals
+                )
+            },
+            onDelete = viewModel::deleteWealthAccount,
+            onDismiss = { debtSheetState = false to null }
+        )
+    }
+
+    payDebtTarget?.let { debt ->
+        PayDebtSheet(
+            debt = debt,
+            categories = state.categories,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onConfirm = { paymentNative, logCategoryId ->
+                viewModel.recordDebtPayment(debt, paymentNative, logCategoryId)
+            },
+            onDismiss = { payDebtTarget = null }
+        )
+    }
+
+    if (budgetSheetState.first) {
+        AddEditBudgetSheet(
+            existing = budgetSheetState.second,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onSave = { id, name, limit, threshold, colorHex, iconKey ->
+                viewModel.saveBudgetCategory(id, name, limit, threshold, colorHex, iconKey)
+            },
+            onDelete = viewModel::deleteBudgetCategory,
+            onDismiss = { budgetSheetState = false to null }
+        )
+    }
+
+    if (recurringSheetState.first) {
+        AddEditRecurringExpenseSheet(
+            existing = recurringSheetState.second,
+            categories = state.categories,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onCreateCategoryFirst = { budgetSheetState = true to null },
+            onSave = { id, catId, amount, note, freq, dueMillis, active ->
+                viewModel.saveRecurringExpense(id, catId, amount, note, freq, dueMillis, active)
+            },
+            onDelete = viewModel::deleteRecurringExpense,
+            onDismiss = { recurringSheetState = false to null }
+        )
+    }
+
+    if (goalSheetState.first) {
+        AddEditGoalSheet(
+            existing = goalSheetState.second,
+            debtAccounts = state.wealthAccounts.filter { it.accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT },
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onSave = { id, title, target, current, dateMs, colorHex, iconKey, isDebtPayoff, linkedDebtId, paymentAmountDisplay ->
+                viewModel.saveSavingsGoal(
+                    existingId = id,
+                    title = title,
+                    targetAmountDisplay = target,
+                    currentAmountDisplay = current,
+                    targetDateMillis = dateMs,
+                    accentColorHex = colorHex,
+                    iconKey = iconKey,
+                    isDebtPayoff = isDebtPayoff,
+                    linkedDebtId = linkedDebtId,
+                    paymentAmountDisplay = paymentAmountDisplay
+                )
+            },
+            onDelete = viewModel::deleteSavingsGoal,
+            onDismiss = { goalSheetState = false to null }
+        )
+    }
+
+    contributeSheetState?.let { (goal, isContribute) ->
+        ContributeGoalSheet(
+            goal = goal,
+            initialContribute = isContribute,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onConfirm = { deltaDisplay ->
+                viewModel.contributeToGoal(goal, deltaDisplay)
+            },
+            onDismiss = { contributeSheetState = null }
+        )
+    }
+
+    if (holdingSheetState.first) {
+        AddEditHoldingSheet(
+            existing = holdingSheetState.second,
+            searchResults = searchResults,
+            isSearching = isSearchingTickers,
+            onSearchQueryChange = viewModel::searchTickers,
+            onSave = { symbol, shares, avgCost, companyName ->
+                viewModel.addOrUpdateHolding(symbol, shares, avgCost, companyName)
+            },
+            onDelete = viewModel::deleteHolding,
+            onDismiss = {
+                viewModel.clearTickerSearch()
+                holdingSheetState = false to null
+            }
+        )
+    }
+
+    if (showAccountsSheet) {
+        ManageAccountsSheet(
+            accounts = state.wealthAccounts,
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            onSaveAccount = { id, name, type, balanceNative, currencyCode, alreadyPaidNative, monthlyPaymentNative ->
+                viewModel.saveWealthAccount(
+                    existingId = id,
+                    name = name,
+                    accountType = type,
+                    balanceInAccountCurrency = balanceNative,
+                    currencyCode = currencyCode,
+                    alreadyPaidInAccountCurrency = alreadyPaidNative,
+                    monthlyPaymentInAccountCurrency = monthlyPaymentNative
+                )
+            },
+            onDeleteAccount = viewModel::deleteWealthAccount,
+            onDismiss = { showAccountsSheet = false }
+        )
+    }
+
+    if (showPickWidgetsSheet) {
+        PickOverviewWidgetSheet(
+            enabledWidgets = state.preferences.enabledOverviewWidgets,
+            onToggleWidget = viewModel::toggleOverviewWidget,
+            onResetToDefault = viewModel::clearOverviewWidgets,
+            onDismiss = { showPickWidgetsSheet = false }
+        )
+    }
+}

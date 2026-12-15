@@ -1,0 +1,884 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.R
+import com.example.data.local.BudgetCategoryEntity
+import com.example.data.local.ExpenseEntity
+import com.example.data.local.IncomeEntity
+import com.example.data.local.MintVaultDatabase
+import com.example.data.local.NetWorthSnapshotEntity
+import com.example.data.local.RecurringExpenseEntity
+import com.example.data.local.SavingsGoalEntity
+import com.example.data.local.StockHoldingEntity
+import com.example.data.local.WealthAccountEntity
+import com.example.data.preferences.AppLanguage
+import com.example.data.preferences.OverviewWidget
+import com.example.data.preferences.SupportedCurrency
+import com.example.data.preferences.UserPreferences
+import com.example.data.preferences.UserPreferencesRepository
+import com.example.data.remote.YahooFinanceApi
+import com.example.data.repository.FinanceRepository
+import com.example.data.repository.PortfolioRepository
+import com.example.data.repository.TickerSearchResult
+import com.example.notifications.BudgetAlertNotifier
+import com.example.ui.theme.AppThemePreset
+import com.example.util.CurrencyUtils
+import com.example.util.DateUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.util.Calendar
+import kotlin.math.roundToInt
+
+enum class BudgetAlertStatus {
+    SAFE,
+    APPROACHING,
+    EXCEEDED
+}
+
+enum class NetWorthRange(val label: String, val days: Int?) {
+    ONE_MONTH("1M", 30),
+    THREE_MONTHS("3M", 90),
+    SIX_MONTHS("6M", 180),
+    ONE_YEAR("1Y", 365),
+    ALL("ALL", null)
+}
+
+data class CategoryProgressUi(
+    val category: BudgetCategoryEntity,
+    val spentUsd: Double,
+    val progressRatio: Float,
+    val percentUsed: Int,
+    val remainingUsd: Double,
+    val status: BudgetAlertStatus
+)
+
+data class BudgetAlertBannerUi(
+    val categoryId: Long,
+    val categoryName: String,
+    val percentUsed: Int,
+    val thresholdPercent: Int,
+    val spentUsd: Double,
+    val limitUsd: Double,
+    val isExceeded: Boolean
+)
+
+data class HoldingUi(
+    val entity: StockHoldingEntity,
+    val effectivePriceNative: Double,
+    val marketValueNative: Double,
+    val marketValueUsd: Double,
+    val costBasisUsd: Double,
+    val totalGainUsd: Double,
+    val totalGainPercent: Double,
+    val dayChangeUsd: Double,
+    val dayChangePercent: Double,
+    val portfolioWeightPercent: Double,
+    val sparkline: List<Double>
+)
+
+data class DailySpendingPoint(
+    val dayLabel: String,
+    val amountUsd: Double
+)
+
+data class MainFinanceUiState(
+    val preferences: UserPreferences = UserPreferences(),
+    val categories: List<CategoryProgressUi> = emptyList(),
+    val activeAlerts: List<BudgetAlertBannerUi> = emptyList(),
+    val currentMonthExpenses: List<ExpenseEntity> = emptyList(),
+    val currentMonthIncomes: List<IncomeEntity> = emptyList(),
+    val recurringExpenses: List<RecurringExpenseEntity> = emptyList(),
+    val dailySpendingTrend: List<DailySpendingPoint> = emptyList(),
+    val totalMonthlyBudgetUsd: Double = 0.0,
+    val totalMonthlySpentUsd: Double = 0.0,
+    val totalMonthlyIncomeUsd: Double = 0.0,
+    val monthlyNetCashFlowUsd: Double = 0.0,
+    val savingsGoals: List<SavingsGoalEntity> = emptyList(),
+    val totalSavingsUsd: Double = 0.0,
+    val wealthAccounts: List<WealthAccountEntity> = emptyList(),
+    val totalCashAssetsUsd: Double = 0.0,
+    val totalLiabilitiesUsd: Double = 0.0,
+    val totalMonthlyDebtPaymentUsd: Double = 0.0,
+    val holdings: List<HoldingUi> = emptyList(),
+    val totalPortfolioValueUsd: Double = 0.0,
+    val totalPortfolioCostUsd: Double = 0.0,
+    val totalPortfolioDayChangeUsd: Double = 0.0,
+    val lastPortfolioSyncMillis: Long = 0L,
+    val netWorthUsd: Double = 0.0,
+    val netWorthSnapshots: List<NetWorthSnapshotEntity> = emptyList(),
+    val selectedRange: NetWorthRange = NetWorthRange.THREE_MONTHS,
+    val isRefreshingQuotes: Boolean = false,
+    val quoteStatusMessage: String? = null
+)
+
+class MainFinanceViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val database = MintVaultDatabase.getInstance(application)
+    private val prefsRepo = UserPreferencesRepository(application)
+    private val financeRepo = FinanceRepository(database)
+    private val yahooApi = YahooFinanceApi.create()
+    private val portfolioRepo = PortfolioRepository(database, yahooApi, prefsRepo, financeRepo)
+    private val alertNotifier = BudgetAlertNotifier(application)
+
+    private val selectedRangeFlow = MutableStateFlow(NetWorthRange.THREE_MONTHS)
+    private val isRefreshingFlow = MutableStateFlow(false)
+    private val quoteStatusFlow = MutableStateFlow<String?>(null)
+
+    private val _searchResults = MutableStateFlow<List<TickerSearchResult>>(emptyList())
+    val searchResults: StateFlow<List<TickerSearchResult>> = _searchResults.asStateFlow()
+
+    private val _isSearchingTickers = MutableStateFlow(false)
+    val isSearchingTickers: StateFlow<Boolean> = _isSearchingTickers.asStateFlow()
+
+    private val _uiMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val uiMessages = _uiMessages.asSharedFlow()
+
+    private var searchJob: Job? = null
+
+    private val rawDataFlow = combine(
+        prefsRepo.preferencesFlow,
+        financeRepo.categoriesFlow,
+        financeRepo.observeCurrentMonthExpenses(),
+        financeRepo.savingsGoalsFlow,
+        financeRepo.wealthAccountsFlow
+    ) { prefs, categories, expenses, goals, accounts ->
+        RawFinanceBundle(prefs, categories, expenses, goals, accounts)
+    }
+
+    private val portfolioAndHistoryFlow = combine(
+        financeRepo.stockHoldingsFlow,
+        financeRepo.netWorthSnapshotsFlow,
+        financeRepo.recurringExpensesFlow,
+        financeRepo.observeCurrentMonthIncomes(),
+        selectedRangeFlow,
+        isRefreshingFlow,
+        quoteStatusFlow
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        PortfolioAndHistoryBundle(
+            holdings = values[0] as List<StockHoldingEntity>,
+            snapshots = values[1] as List<NetWorthSnapshotEntity>,
+            recurringExpenses = values[2] as List<RecurringExpenseEntity>,
+            incomes = values[3] as List<IncomeEntity>,
+            range = values[4] as NetWorthRange,
+            isRefreshing = values[5] as Boolean,
+            quoteStatusMessage = values[6] as String?
+        )
+    }
+
+    val uiState: StateFlow<MainFinanceUiState> = combine(
+        rawDataFlow,
+        portfolioAndHistoryFlow
+    ) { raw, portfolio ->
+        buildUiState(raw, portfolio)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = MainFinanceUiState()
+    )
+
+    init {
+        processDueRecurringCosts()
+        refreshPortfolioQuotes(silentIfEmpty = true)
+    }
+
+    private fun buildUiState(
+        raw: RawFinanceBundle,
+        portfolio: PortfolioAndHistoryBundle
+    ): MainFinanceUiState {
+        val rates = raw.prefs.fxRatesPerUsd
+        val spentByCategory = raw.expenses.groupBy { it.categoryId }
+            .mapValues { (_, list) -> list.sumOf { it.amountUsd } }
+
+        val categoryProgress = raw.categories.map { category ->
+            val spent = spentByCategory[category.id] ?: 0.0
+            val ratio = if (category.monthlyLimitUsd > 0.0) {
+                (spent / category.monthlyLimitUsd).toFloat()
+            } else 0f
+            val percentUsed = (ratio * 100f).roundToInt()
+            val status = when {
+                percentUsed >= 100 -> BudgetAlertStatus.EXCEEDED
+                percentUsed >= category.alertThresholdPercent -> BudgetAlertStatus.APPROACHING
+                else -> BudgetAlertStatus.SAFE
+            }
+            CategoryProgressUi(
+                category = category,
+                spentUsd = spent,
+                progressRatio = ratio.coerceAtLeast(0f),
+                percentUsed = percentUsed,
+                remainingUsd = category.monthlyLimitUsd - spent,
+                status = status
+            )
+        }.sortedByDescending { it.progressRatio }
+
+        val activeAlerts = categoryProgress
+            .filter { it.status != BudgetAlertStatus.SAFE }
+            .map {
+                BudgetAlertBannerUi(
+                    categoryId = it.category.id,
+                    categoryName = it.category.name,
+                    percentUsed = it.percentUsed,
+                    thresholdPercent = it.category.alertThresholdPercent,
+                    spentUsd = it.spentUsd,
+                    limitUsd = it.category.monthlyLimitUsd,
+                    isExceeded = it.status == BudgetAlertStatus.EXCEEDED
+                )
+            }
+
+        val totalBudgetUsd = raw.categories.sumOf { it.monthlyLimitUsd }
+        val totalSpentUsd = raw.expenses.sumOf { it.amountUsd }
+        val totalIncomeUsd = portfolio.incomes.sumOf { it.amountUsd }
+        val netCashFlowUsd = totalIncomeUsd - totalSpentUsd
+
+        val cal = Calendar.getInstance()
+        val spentByDay = raw.expenses.groupBy { expense ->
+            cal.timeInMillis = expense.timestampMillis
+            cal.get(Calendar.DAY_OF_MONTH)
+        }.mapValues { (_, list) -> list.sumOf { it.amountUsd } }
+
+        val todayDay = DateUtils.currentDayOfMonth()
+        val startDay = (todayDay - 6).coerceAtLeast(1)
+        val dailyTrend = (startDay..todayDay).map { day ->
+            DailySpendingPoint(
+                dayLabel = day.toString(),
+                amountUsd = spentByDay[day] ?: 0.0
+            )
+        }
+
+        val rawHoldingMetrics = portfolio.holdings.map { entity ->
+            val effectivePrice = if (entity.lastPriceNative > 0.0) entity.lastPriceNative else entity.averageCostBasisNative
+            val prevClose = if (entity.previousCloseNative > 0.0) entity.previousCloseNative else effectivePrice
+            val marketValueNative = effectivePrice * entity.shares
+            val marketValueUsd = CurrencyUtils.nativeToUsd(marketValueNative, entity.nativeCurrency, rates)
+            val costUsd = CurrencyUtils.nativeToUsd(entity.averageCostBasisNative * entity.shares, entity.nativeCurrency, rates)
+            val prevValueUsd = CurrencyUtils.nativeToUsd(prevClose * entity.shares, entity.nativeCurrency, rates)
+            val dayChangeUsd = marketValueUsd - prevValueUsd
+            val dayChangePct = if (prevValueUsd > 0.0) (dayChangeUsd / prevValueUsd) * 100.0 else 0.0
+            val totalGainUsd = marketValueUsd - costUsd
+            val totalGainPct = if (costUsd > 0.0) (totalGainUsd / costUsd) * 100.0 else 0.0
+            val sparkline = entity.sparklineClosesCsv
+                .split(",")
+                .mapNotNull { it.toDoubleOrNull() }
+            HoldingUi(
+                entity = entity,
+                effectivePriceNative = effectivePrice,
+                marketValueNative = marketValueNative,
+                marketValueUsd = marketValueUsd,
+                costBasisUsd = costUsd,
+                totalGainUsd = totalGainUsd,
+                totalGainPercent = totalGainPct,
+                dayChangeUsd = dayChangeUsd,
+                dayChangePercent = dayChangePct,
+                portfolioWeightPercent = 0.0,
+                sparkline = sparkline
+            )
+        }
+
+        val totalPortfolioUsd = rawHoldingMetrics.sumOf { it.marketValueUsd }
+        val holdingUis = rawHoldingMetrics.map { item ->
+            val weight = if (totalPortfolioUsd > 0.0) (item.marketValueUsd / totalPortfolioUsd) * 100.0 else 0.0
+            item.copy(portfolioWeightPercent = weight)
+        }.sortedByDescending { it.marketValueUsd }
+
+        val totalPortfolioCostUsd = holdingUis.sumOf { it.costBasisUsd }
+        val totalPortfolioDayChangeUsd = holdingUis.sumOf { it.dayChangeUsd }
+        val lastSync = portfolio.holdings.maxOfOrNull { it.lastUpdatedMillis } ?: 0L
+
+        val cashAssetsUsd = raw.accounts
+            .filter { it.accountType == WealthAccountEntity.TYPE_ASSET_CASH }
+            .sumOf { it.effectiveBalanceUsd(rates) }
+        val liabilitiesUsd = raw.accounts
+            .filter { it.accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT }
+            .sumOf { it.effectiveBalanceUsd(rates) }
+        val monthlyDebtPaymentUsd = raw.accounts
+            .filter { it.accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT }
+            .sumOf { acct ->
+                val paymentUsd = acct.effectiveMonthlyPaymentUsd(rates)
+                when (acct.paymentFrequency) {
+                    WealthAccountEntity.FREQ_WEEKLY -> paymentUsd * (52.0 / 12.0)
+                    WealthAccountEntity.FREQ_BIWEEKLY -> paymentUsd * (26.0 / 12.0)
+                    else -> paymentUsd
+                }
+            }
+        val savingsTotalUsd = raw.goals
+            .filter { !it.isDebtPayoff }
+            .sumOf { it.currentAmountUsd }
+        val netWorthUsd = cashAssetsUsd + savingsTotalUsd + totalPortfolioUsd - liabilitiesUsd
+
+        val filteredSnapshots = filterSnapshotsByRange(portfolio.snapshots, portfolio.range)
+
+        return MainFinanceUiState(
+            preferences = raw.prefs,
+            categories = categoryProgress,
+            activeAlerts = activeAlerts,
+            currentMonthExpenses = raw.expenses,
+            currentMonthIncomes = portfolio.incomes,
+            recurringExpenses = portfolio.recurringExpenses,
+            dailySpendingTrend = dailyTrend,
+            totalMonthlyBudgetUsd = totalBudgetUsd,
+            totalMonthlySpentUsd = totalSpentUsd,
+            totalMonthlyIncomeUsd = totalIncomeUsd,
+            monthlyNetCashFlowUsd = netCashFlowUsd,
+            savingsGoals = raw.goals,
+            totalSavingsUsd = savingsTotalUsd,
+            wealthAccounts = raw.accounts,
+            totalCashAssetsUsd = cashAssetsUsd,
+            totalLiabilitiesUsd = liabilitiesUsd,
+            totalMonthlyDebtPaymentUsd = monthlyDebtPaymentUsd,
+            holdings = holdingUis,
+            totalPortfolioValueUsd = totalPortfolioUsd,
+            totalPortfolioCostUsd = totalPortfolioCostUsd,
+            totalPortfolioDayChangeUsd = totalPortfolioDayChangeUsd,
+            lastPortfolioSyncMillis = lastSync,
+            netWorthUsd = netWorthUsd,
+            netWorthSnapshots = filteredSnapshots,
+            selectedRange = portfolio.range,
+            isRefreshingQuotes = portfolio.isRefreshing,
+            quoteStatusMessage = portfolio.quoteStatusMessage
+        )
+    }
+
+    private fun filterSnapshotsByRange(
+        snapshots: List<NetWorthSnapshotEntity>,
+        range: NetWorthRange
+    ): List<NetWorthSnapshotEntity> {
+        val days = range.days ?: return snapshots
+        val cutoff = System.currentTimeMillis() - days * 86_400_000L
+        val filtered = snapshots.filter { it.timestampMillis >= cutoff }
+        return filtered.ifEmpty { snapshots }
+    }
+
+    fun selectNetWorthRange(range: NetWorthRange) {
+        selectedRangeFlow.value = range
+    }
+
+    fun saveBudgetCategory(
+        existingId: Long = 0L,
+        name: String,
+        monthlyLimitDisplay: Double,
+        alertThresholdPercent: Int,
+        colorHex: Long,
+        iconKey: String
+    ) {
+        viewModelScope.launch {
+            val prefs = uiState.value.preferences
+            val limitUsd = CurrencyUtils.toUsd(monthlyLimitDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            financeRepo.upsertBudgetCategory(
+                BudgetCategoryEntity(
+                    id = existingId,
+                    name = name.trim(),
+                    monthlyLimitUsd = limitUsd,
+                    alertThresholdPercent = alertThresholdPercent.coerceIn(50, 100),
+                    colorHex = colorHex,
+                    iconKey = iconKey
+                )
+            )
+            _uiMessages.tryEmit(if (existingId == 0L) "Budget category added" else "Budget category updated")
+        }
+    }
+
+    fun deleteBudgetCategory(categoryId: Long) {
+        viewModelScope.launch {
+            financeRepo.deleteBudgetCategory(categoryId)
+            _uiMessages.tryEmit("Category removed")
+        }
+    }
+
+    fun logExpense(
+        categoryId: Long,
+        amountDisplay: Double,
+        merchantOrNote: String,
+        timestampMillis: Long = System.currentTimeMillis()
+    ) {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            val result = financeRepo.addExpense(
+                ExpenseEntity(
+                    categoryId = categoryId,
+                    amountUsd = amountUsd,
+                    merchantOrNote = merchantOrNote.trim(),
+                    timestampMillis = timestampMillis
+                )
+            )
+            handleExpenseInserted(result, prefs, emitSnackbar = true)
+        }
+    }
+
+    fun processDueRecurringCosts() {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val inserted = financeRepo.processDueRecurringExpenses()
+            if (inserted.isNotEmpty()) {
+                inserted.forEach { result ->
+                    handleExpenseInserted(result, prefs, emitSnackbar = false)
+                }
+                _uiMessages.tryEmit(
+                    "Auto-logged ${inserted.size} recurring cost${if (inserted.size == 1) "" else "s"}"
+                )
+            }
+        }
+    }
+
+    private fun localizedCtx(language: AppLanguage): Context {
+        return language.createLocalizedContext(getApplication())
+    }
+
+    private fun handleExpenseInserted(
+        result: FinanceRepository.ExpenseInsertResult,
+        prefs: UserPreferences,
+        emitSnackbar: Boolean
+    ) {
+        val locCtx = localizedCtx(prefs.language)
+        val locale = prefs.language.resolveLocale()
+        val category = result.category
+        val amountFormatted = CurrencyUtils.formatUsdAsDisplay(
+            result.expense.amountUsd, prefs.displayCurrency, prefs.fxRatesPerUsd, locale = locale
+        )
+
+        if (prefs.expenseNotificationsEnabled && category != null) {
+            val remainingUsd = category.monthlyLimitUsd - result.newSpentUsd
+            val remainingFormatted = if (category.monthlyLimitUsd > 0.0) {
+                CurrencyUtils.formatUsdAsDisplay(remainingUsd, prefs.displayCurrency, prefs.fxRatesPerUsd, locale = locale)
+            } else null
+            alertNotifier.notifyExpenseAdded(
+                expenseId = result.expenseId,
+                categoryName = category.name,
+                merchantOrNote = result.expense.merchantOrNote,
+                amountFormatted = amountFormatted,
+                remainingFormatted = remainingFormatted,
+                isRecurring = result.isRecurring,
+                language = prefs.language
+            )
+        }
+
+        if (category != null && category.monthlyLimitUsd > 0.0) {
+            val prevPct = ((result.previousSpentUsd / category.monthlyLimitUsd) * 100.0).roundToInt()
+            val newPct = ((result.newSpentUsd / category.monthlyLimitUsd) * 100.0).roundToInt()
+            val crossedThreshold = prevPct < category.alertThresholdPercent && newPct >= category.alertThresholdPercent
+            val crossedLimit = prevPct < 100 && newPct >= 100
+
+            if (crossedLimit || crossedThreshold) {
+                val spentFormatted = CurrencyUtils.formatUsdAsDisplay(
+                    result.newSpentUsd, prefs.displayCurrency, prefs.fxRatesPerUsd, locale = locale
+                )
+                val limitFormatted = CurrencyUtils.formatUsdAsDisplay(
+                    category.monthlyLimitUsd, prefs.displayCurrency, prefs.fxRatesPerUsd, locale = locale
+                )
+                if (prefs.notificationsEnabled) {
+                    alertNotifier.notifyThresholdCrossed(
+                        categoryId = category.id,
+                        categoryName = category.name,
+                        percentUsed = newPct,
+                        thresholdPercent = category.alertThresholdPercent,
+                        spentFormatted = spentFormatted,
+                        limitFormatted = limitFormatted,
+                        language = prefs.language
+                    )
+                }
+                if (emitSnackbar) {
+                    val alertText = if (newPct >= 100) {
+                        locCtx.getString(R.string.notif_budget_exceeded, category.name, newPct)
+                    } else {
+                        locCtx.getString(R.string.notif_budget_threshold, category.name, newPct, category.alertThresholdPercent)
+                    }
+                    _uiMessages.tryEmit(alertText)
+                }
+                return
+            }
+        }
+
+        if (emitSnackbar) {
+            _uiMessages.tryEmit(locCtx.getString(R.string.notif_expense_added, amountFormatted))
+        }
+    }
+
+    fun deleteExpense(expenseId: Long) {
+        viewModelScope.launch {
+            financeRepo.deleteExpense(expenseId)
+        }
+    }
+
+    fun saveIncome(
+        existingId: Long = 0L,
+        sourceName: String,
+        amountDisplay: Double,
+        timestampMillis: Long = System.currentTimeMillis()
+    ) {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            financeRepo.upsertIncome(
+                IncomeEntity(
+                    id = existingId,
+                    sourceName = sourceName.trim(),
+                    amountUsd = amountUsd,
+                    timestampMillis = timestampMillis
+                )
+            )
+            val locale = prefs.language.resolveLocale()
+            val formatted = CurrencyUtils.formatUsdAsDisplay(amountUsd, prefs.displayCurrency, prefs.fxRatesPerUsd, locale = locale)
+            _uiMessages.tryEmit(localizedCtx(prefs.language).getString(R.string.income_added_msg, formatted))
+        }
+    }
+
+    fun deleteIncome(incomeId: Long) {
+        viewModelScope.launch {
+            financeRepo.deleteIncome(incomeId)
+        }
+    }
+
+    fun saveRecurringExpense(
+        existingId: Long = 0L,
+        categoryId: Long,
+        amountDisplay: Double,
+        merchantOrNote: String,
+        frequency: String,
+        nextDueDateMillis: Long,
+        isActive: Boolean = true
+    ) {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            financeRepo.upsertRecurringExpense(
+                RecurringExpenseEntity(
+                    id = existingId,
+                    categoryId = categoryId,
+                    amountUsd = amountUsd,
+                    merchantOrNote = merchantOrNote.trim(),
+                    frequency = frequency,
+                    nextDueDateMillis = nextDueDateMillis,
+                    isActive = isActive
+                )
+            )
+            // Immediately process if start/nextDueDate is today or in the past
+            val inserted = financeRepo.processDueRecurringExpenses()
+            inserted.forEach { handleExpenseInserted(it, prefs, emitSnackbar = false) }
+            val msg = if (inserted.isNotEmpty()) {
+                "Recurring cost saved & logged today"
+            } else {
+                if (existingId == 0L) "Recurring cost scheduled" else "Recurring cost updated"
+            }
+            _uiMessages.tryEmit(msg)
+        }
+    }
+
+    fun toggleRecurringExpenseActive(item: RecurringExpenseEntity, active: Boolean) {
+        viewModelScope.launch {
+            financeRepo.setRecurringExpenseActive(item, active)
+            if (active) {
+                val prefs = prefsRepo.preferencesFlow.first()
+                val inserted = financeRepo.processDueRecurringExpenses()
+                inserted.forEach { handleExpenseInserted(it, prefs, emitSnackbar = false) }
+            }
+        }
+    }
+
+    fun deleteRecurringExpense(id: Long) {
+        viewModelScope.launch {
+            financeRepo.deleteRecurringExpense(id)
+            _uiMessages.tryEmit("Recurring cost removed")
+        }
+    }
+
+    fun saveSavingsGoal(
+        existingId: Long = 0L,
+        title: String,
+        targetAmountDisplay: Double,
+        currentAmountDisplay: Double,
+        targetDateMillis: Long?,
+        accentColorHex: Long,
+        iconKey: String,
+        isDebtPayoff: Boolean = false,
+        linkedDebtId: Long? = null,
+        paymentAmountDisplay: Double = 0.0
+    ) {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val targetUsd = CurrencyUtils.toUsd(targetAmountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            val currentUsd = CurrencyUtils.toUsd(currentAmountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            val paymentUsd = CurrencyUtils.toUsd(paymentAmountDisplay.coerceAtLeast(0.0), prefs.displayCurrency, prefs.fxRatesPerUsd)
+            financeRepo.upsertSavingsGoal(
+                SavingsGoalEntity(
+                    id = existingId,
+                    title = title.trim(),
+                    targetAmountUsd = targetUsd,
+                    currentAmountUsd = currentUsd,
+                    targetDateMillis = targetDateMillis,
+                    accentColorHex = accentColorHex,
+                    iconKey = iconKey,
+                    isDebtPayoff = isDebtPayoff,
+                    linkedDebtId = linkedDebtId,
+                    paymentAmountUsd = paymentUsd
+                ),
+                prefs.fxRatesPerUsd
+            )
+            _uiMessages.tryEmit(if (existingId == 0L) "Savings goal created" else "Savings goal updated")
+        }
+    }
+
+    fun contributeToGoal(goal: SavingsGoalEntity, deltaDisplay: Double) {
+        viewModelScope.launch {
+            val prefs = uiState.value.preferences
+            val deltaUsd = CurrencyUtils.toUsd(deltaDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            val updated = financeRepo.adjustSavingsGoal(goal, deltaUsd, prefs.fxRatesPerUsd)
+            if (updated.currentAmountUsd >= updated.targetAmountUsd && goal.currentAmountUsd < goal.targetAmountUsd) {
+                _uiMessages.tryEmit("Goal reached: ${updated.title}!")
+            } else {
+                _uiMessages.tryEmit(if (deltaDisplay >= 0) "Contribution added" else "Funds withdrawn")
+            }
+        }
+    }
+
+    fun deleteSavingsGoal(goalId: Long) {
+        viewModelScope.launch {
+            financeRepo.deleteSavingsGoal(goalId, uiState.value.preferences.fxRatesPerUsd)
+        }
+    }
+
+    fun saveWealthAccount(
+        existingId: Long = 0L,
+        name: String,
+        accountType: String,
+        balanceInAccountCurrency: Double,
+        currencyCode: String = uiState.value.preferences.displayCurrency.code,
+        alreadyPaidInAccountCurrency: Double = 0.0,
+        monthlyPaymentInAccountCurrency: Double = 0.0,
+        paymentFrequency: String = WealthAccountEntity.FREQ_MONTHLY,
+        nextPaymentDateMillis: Long? = null,
+        alsoTrackInGoals: Boolean = false
+    ) {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val normalizedCode = currencyCode.uppercase()
+            val safeBalance = balanceInAccountCurrency.coerceAtLeast(0.0)
+            val safePaid = if (accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT) {
+                alreadyPaidInAccountCurrency.coerceAtLeast(0.0)
+            } else 0.0
+            val safePayment = if (accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT) {
+                monthlyPaymentInAccountCurrency.coerceAtLeast(0.0)
+            } else 0.0
+
+            val balanceUsd = CurrencyUtils.nativeToUsd(safeBalance, normalizedCode, prefs.fxRatesPerUsd)
+            val paidUsd = CurrencyUtils.nativeToUsd(safePaid, normalizedCode, prefs.fxRatesPerUsd)
+            val paymentUsd = CurrencyUtils.nativeToUsd(safePayment, normalizedCode, prefs.fxRatesPerUsd)
+            val prefix = localizedCtx(prefs.language).getString(R.string.payoff_goal_prefix)
+
+            financeRepo.upsertWealthAccount(
+                WealthAccountEntity(
+                    id = existingId,
+                    name = name.trim(),
+                    accountType = accountType,
+                    balanceUsd = balanceUsd,
+                    currencyCode = normalizedCode,
+                    nativeBalance = safeBalance,
+                    alreadyPaidUsd = paidUsd,
+                    nativeAlreadyPaid = safePaid,
+                    monthlyPaymentUsd = paymentUsd,
+                    nativeMonthlyPayment = safePayment,
+                    paymentFrequency = if (accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT) paymentFrequency else WealthAccountEntity.FREQ_MONTHLY,
+                    nextPaymentDateMillis = if (accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT) nextPaymentDateMillis else null,
+                    updatedAtMillis = System.currentTimeMillis()
+                ),
+                ratesPerUsd = prefs.fxRatesPerUsd,
+                alsoTrackInGoals = alsoTrackInGoals && accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT,
+                goalTitlePrefix = prefix
+            )
+            _uiMessages.tryEmit(
+                if (alsoTrackInGoals && accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT) {
+                    localizedCtx(prefs.language).getString(R.string.debt_saved_and_goal_synced)
+                } else {
+                    localizedCtx(prefs.language).getString(R.string.account_balance_saved)
+                }
+            )
+        }
+    }
+
+    fun recordDebtPayment(
+        debt: WealthAccountEntity,
+        paymentInDebtCurrency: Double,
+        logAsExpenseCategoryId: Long? = null
+    ) {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val cleanPayment = paymentInDebtCurrency.coerceAtLeast(0.0)
+            if (cleanPayment <= 0.0) return@launch
+
+            val expenseResult = financeRepo.recordDebtPayment(
+                debt = debt,
+                paymentInDebtCurrency = cleanPayment,
+                logAsExpenseCategoryId = logAsExpenseCategoryId,
+                ratesPerUsd = prefs.fxRatesPerUsd
+            )
+            if (expenseResult != null) {
+                handleExpenseInserted(expenseResult, prefs, emitSnackbar = false)
+            }
+
+            val locale = prefs.language.resolveLocale()
+            val formatted = CurrencyUtils.formatNativeMoney(cleanPayment, debt.currencyCode, locale = locale)
+            _uiMessages.tryEmit(localizedCtx(prefs.language).getString(R.string.debt_payment_recorded_msg, formatted))
+        }
+    }
+
+    fun deleteWealthAccount(accountId: Long) {
+        viewModelScope.launch {
+            financeRepo.deleteWealthAccount(accountId, uiState.value.preferences.fxRatesPerUsd)
+        }
+    }
+
+    fun searchTickers(query: String) {
+        searchJob?.cancel()
+        if (query.trim().isEmpty()) {
+            _searchResults.value = emptyList()
+            _isSearchingTickers.value = false
+            return
+        }
+        searchJob = viewModelScope.launch {
+            _isSearchingTickers.value = true
+            delay(320)
+            portfolioRepo.searchTickers(query)
+                .onSuccess { _searchResults.value = it }
+                .onFailure { _searchResults.value = emptyList() }
+            _isSearchingTickers.value = false
+        }
+    }
+
+    fun clearTickerSearch() {
+        searchJob?.cancel()
+        _searchResults.value = emptyList()
+        _isSearchingTickers.value = false
+    }
+
+    fun addOrUpdateHolding(
+        symbol: String,
+        shares: Double,
+        averageCostBasisNative: Double,
+        fallbackCompanyName: String? = null
+    ) {
+        viewModelScope.launch {
+            isRefreshingFlow.value = true
+            portfolioRepo.addOrUpdateHolding(
+                symbol = symbol,
+                shares = shares,
+                averageCostBasisNative = averageCostBasisNative,
+                fallbackCompanyName = fallbackCompanyName
+            ).onSuccess {
+                quoteStatusFlow.value = null
+                _uiMessages.tryEmit("${it.symbol} synced with Yahoo Finance")
+            }.onFailure { err ->
+                _uiMessages.tryEmit(err.message ?: "Could not fetch quote for $symbol")
+            }
+            isRefreshingFlow.value = false
+        }
+    }
+
+    fun deleteHolding(holdingId: Long) {
+        viewModelScope.launch {
+            portfolioRepo.deleteHolding(holdingId)
+            _uiMessages.tryEmit("Holding removed")
+        }
+    }
+
+    fun refreshPortfolioQuotes(silentIfEmpty: Boolean = false) {
+        if (isRefreshingFlow.value) return
+        viewModelScope.launch {
+            isRefreshingFlow.value = true
+            portfolioRepo.refreshAllQuotesAndFx()
+                .onSuccess { count ->
+                    quoteStatusFlow.value = null
+                    if (!silentIfEmpty && count > 0) {
+                        _uiMessages.tryEmit("Updated $count live quote${if (count == 1) "" else "s"}")
+                    }
+                }
+                .onFailure { err ->
+                    val prefs = uiState.value.preferences
+                    quoteStatusFlow.value = localizedCtx(prefs.language).getString(R.string.offline_cached_prices)
+                    if (!silentIfEmpty) {
+                        _uiMessages.tryEmit(err.message ?: quoteStatusFlow.value!!)
+                    }
+                }
+            isRefreshingFlow.value = false
+        }
+    }
+
+    fun setDisplayCurrency(currency: SupportedCurrency) {
+        viewModelScope.launch {
+            prefsRepo.setDisplayCurrency(currency)
+            refreshPortfolioQuotes(silentIfEmpty = true)
+        }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            prefsRepo.setLanguage(language)
+        }
+    }
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setNotificationsEnabled(enabled)
+        }
+    }
+
+    fun setExpenseNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setExpenseNotificationsEnabled(enabled)
+        }
+    }
+
+    fun setThemePreset(preset: AppThemePreset) {
+        viewModelScope.launch {
+            prefsRepo.setThemePreset(preset)
+        }
+    }
+
+    fun toggleOverviewWidget(widget: OverviewWidget) {
+        viewModelScope.launch {
+            prefsRepo.toggleOverviewWidget(widget)
+        }
+    }
+
+    fun clearOverviewWidgets() {
+        viewModelScope.launch {
+            prefsRepo.clearOverviewWidgets()
+        }
+    }
+
+    fun clearAllData() {
+        viewModelScope.launch {
+            financeRepo.clearAllLocalData()
+            _uiMessages.tryEmit("All local financial data cleared")
+        }
+    }
+
+    private data class RawFinanceBundle(
+        val prefs: UserPreferences,
+        val categories: List<BudgetCategoryEntity>,
+        val expenses: List<ExpenseEntity>,
+        val goals: List<SavingsGoalEntity>,
+        val accounts: List<WealthAccountEntity>
+    )
+
+    private data class PortfolioAndHistoryBundle(
+        val holdings: List<StockHoldingEntity>,
+        val snapshots: List<NetWorthSnapshotEntity>,
+        val recurringExpenses: List<RecurringExpenseEntity>,
+        val incomes: List<IncomeEntity>,
+        val range: NetWorthRange,
+        val isRefreshing: Boolean,
+        val quoteStatusMessage: String?
+    )
+}

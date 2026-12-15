@@ -1,0 +1,6 @@
+{
+  "name": "MintVault",
+  "description": "Dark wealth studio for monthly budgets, custom category alerts, net worth charts, savings goals, and live Yahoo Finance stock portfolio tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
