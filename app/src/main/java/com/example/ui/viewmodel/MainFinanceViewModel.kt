@@ -15,6 +15,7 @@ import com.example.data.local.SavingsGoalEntity
 import com.example.data.local.StockHoldingEntity
 import com.example.data.local.WealthAccountEntity
 import com.example.data.preferences.AppLanguage
+import com.example.data.preferences.AutoLockTimeout
 import com.example.data.preferences.OverviewWidget
 import com.example.data.preferences.SupportedCurrency
 import com.example.data.preferences.UserPreferences
@@ -24,6 +25,10 @@ import com.example.data.repository.FinanceRepository
 import com.example.data.repository.PortfolioRepository
 import com.example.data.repository.TickerSearchResult
 import com.example.notifications.BudgetAlertNotifier
+import com.example.security.PinVerifyResult
+import com.example.security.SecurityPostureChecker
+import com.example.security.SecurityPostureReport
+import com.example.security.SecurityVaultManager
 import com.example.ui.theme.AppThemePreset
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
@@ -121,7 +126,13 @@ data class MainFinanceUiState(
     val netWorthSnapshots: List<NetWorthSnapshotEntity> = emptyList(),
     val selectedRange: NetWorthRange = NetWorthRange.THREE_MONTHS,
     val isRefreshingQuotes: Boolean = false,
-    val quoteStatusMessage: String? = null
+    val quoteStatusMessage: String? = null,
+    val isVaultLocked: Boolean = false,
+    val hasPinConfigured: Boolean = false,
+    val canUseBiometrics: Boolean = false,
+    val pinLockoutSecondsRemaining: Long = 0L,
+    val pinErrorMessage: String? = null,
+    val securityPosture: SecurityPostureReport? = null
 )
 
 class MainFinanceViewModel(application: Application) : AndroidViewModel(application) {
@@ -132,10 +143,18 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     private val yahooApi = YahooFinanceApi.create()
     private val portfolioRepo = PortfolioRepository(database, yahooApi, prefsRepo, financeRepo)
     private val alertNotifier = BudgetAlertNotifier(application)
+    private val vaultManager = SecurityVaultManager(application)
 
     private val selectedRangeFlow = MutableStateFlow(NetWorthRange.THREE_MONTHS)
     private val isRefreshingFlow = MutableStateFlow(false)
     private val quoteStatusFlow = MutableStateFlow<String?>(null)
+    private val isSessionUnlockedFlow = MutableStateFlow(!vaultManager.isAppLockActiveMirror())
+    private val pinErrorFlow = MutableStateFlow<String?>(null)
+    private val pinLockoutSecondsFlow = MutableStateFlow(vaultManager.remainingLockoutSeconds())
+    private val securityPostureFlow = MutableStateFlow<SecurityPostureReport?>(null)
+
+    private var lockoutCountdownJob: Job? = null
+    private var backgroundTimestampMillis: Long = 0L
 
     private val _searchResults = MutableStateFlow<List<TickerSearchResult>>(emptyList())
     val searchResults: StateFlow<List<TickerSearchResult>> = _searchResults.asStateFlow()
@@ -179,25 +198,50 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         )
     }
 
+    private val securityStateFlow = combine(
+        isSessionUnlockedFlow,
+        pinErrorFlow,
+        pinLockoutSecondsFlow,
+        securityPostureFlow
+    ) { unlocked, pinError, lockoutSec, posture ->
+        SecurityUiBundle(
+            isSessionUnlocked = unlocked,
+            pinErrorMessage = pinError,
+            pinLockoutSecondsRemaining = lockoutSec,
+            securityPosture = posture
+        )
+    }
+
     val uiState: StateFlow<MainFinanceUiState> = combine(
         rawDataFlow,
-        portfolioAndHistoryFlow
-    ) { raw, portfolio ->
-        buildUiState(raw, portfolio)
+        portfolioAndHistoryFlow,
+        securityStateFlow
+    ) { raw, portfolio, security ->
+        buildUiState(raw, portfolio, security)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = MainFinanceUiState()
+        initialValue = MainFinanceUiState(
+            isVaultLocked = vaultManager.isAppLockActiveMirror(),
+            hasPinConfigured = vaultManager.hasPinConfigured(),
+            canUseBiometrics = vaultManager.isBiometricOrCredentialAvailable(),
+            pinLockoutSecondsRemaining = vaultManager.remainingLockoutSeconds()
+        )
     )
 
     init {
         processDueRecurringCosts()
         refreshPortfolioQuotes(silentIfEmpty = true)
+        refreshSecurityPosture()
+        if (vaultManager.remainingLockoutSeconds() > 0L) {
+            startLockoutCountdown()
+        }
     }
 
     private fun buildUiState(
         raw: RawFinanceBundle,
-        portfolio: PortfolioAndHistoryBundle
+        portfolio: PortfolioAndHistoryBundle,
+        security: SecurityUiBundle
     ): MainFinanceUiState {
         val rates = raw.prefs.fxRatesPerUsd
         val spentByCategory = raw.expenses.groupBy { it.categoryId }
@@ -320,6 +364,10 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
         val filteredSnapshots = filterSnapshotsByRange(portfolio.snapshots, portfolio.range)
 
+        val hasPin = vaultManager.hasPinConfigured()
+        val lockRequired = raw.prefs.appLockEnabled && hasPin
+        val isLocked = lockRequired && !security.isSessionUnlocked
+
         return MainFinanceUiState(
             preferences = raw.prefs,
             categories = categoryProgress,
@@ -347,7 +395,13 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
             netWorthSnapshots = filteredSnapshots,
             selectedRange = portfolio.range,
             isRefreshingQuotes = portfolio.isRefreshing,
-            quoteStatusMessage = portfolio.quoteStatusMessage
+            quoteStatusMessage = portfolio.quoteStatusMessage,
+            isVaultLocked = isLocked,
+            hasPinConfigured = hasPin,
+            canUseBiometrics = vaultManager.isBiometricOrCredentialAvailable(),
+            pinLockoutSecondsRemaining = security.pinLockoutSecondsRemaining,
+            pinErrorMessage = security.pinErrorMessage,
+            securityPosture = security.securityPosture
         )
     }
 
@@ -857,6 +911,152 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun setScreenshotProtectionEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setScreenshotProtectionEnabled(enabled)
+            refreshSecurityPosture()
+        }
+    }
+
+    fun setPrivacyMaskEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setPrivacyMaskEnabled(enabled)
+        }
+    }
+
+    fun togglePrivacyMask() {
+        val next = !uiState.value.preferences.privacyMaskEnabled
+        setPrivacyMaskEnabled(next)
+    }
+
+    fun setBiometricUnlockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setBiometricUnlockEnabled(enabled)
+            refreshSecurityPosture()
+        }
+    }
+
+    fun setAutoLockTimeout(timeout: AutoLockTimeout) {
+        viewModelScope.launch {
+            prefsRepo.setAutoLockTimeout(timeout)
+        }
+    }
+
+    fun setupOrChangePin(pin: String): Boolean {
+        val ok = vaultManager.setPin(pin)
+        if (ok) {
+            viewModelScope.launch {
+                prefsRepo.setAppLockEnabled(true)
+                isSessionUnlockedFlow.value = true
+                pinErrorFlow.value = null
+                pinLockoutSecondsFlow.value = 0L
+                refreshSecurityPosture()
+                val prefs = prefsRepo.preferencesFlow.first()
+                _uiMessages.tryEmit(localizedCtx(prefs.language).getString(R.string.vault_pin_enabled_msg))
+            }
+        }
+        return ok
+    }
+
+    fun disableAppLock() {
+        vaultManager.clearPin()
+        lockoutCountdownJob?.cancel()
+        viewModelScope.launch {
+            prefsRepo.setAppLockEnabled(false)
+            isSessionUnlockedFlow.value = true
+            pinErrorFlow.value = null
+            pinLockoutSecondsFlow.value = 0L
+            refreshSecurityPosture()
+            val prefs = prefsRepo.preferencesFlow.first()
+            _uiMessages.tryEmit(localizedCtx(prefs.language).getString(R.string.vault_pin_disabled_msg))
+        }
+    }
+
+    fun submitUnlockPin(pin: String) {
+        val prefs = uiState.value.preferences
+        val locCtx = localizedCtx(prefs.language)
+        when (val result = vaultManager.verifyPin(pin)) {
+            is PinVerifyResult.Success -> {
+                lockoutCountdownJob?.cancel()
+                pinLockoutSecondsFlow.value = 0L
+                pinErrorFlow.value = null
+                isSessionUnlockedFlow.value = true
+            }
+            is PinVerifyResult.Invalid -> {
+                pinErrorFlow.value = locCtx.getString(R.string.incorrect_pin_attempts_left, result.attemptsRemainingBeforeLockout)
+            }
+            is PinVerifyResult.LockedOut -> {
+                pinErrorFlow.value = locCtx.getString(R.string.pin_locked_out_seconds, result.secondsRemaining)
+                startLockoutCountdown()
+            }
+        }
+    }
+
+    fun unlockViaBiometricSuccess() {
+        lockoutCountdownJob?.cancel()
+        pinLockoutSecondsFlow.value = 0L
+        pinErrorFlow.value = null
+        isSessionUnlockedFlow.value = true
+    }
+
+    fun lockVaultNow() {
+        val prefs = uiState.value.preferences
+        if (prefs.appLockEnabled && vaultManager.hasPinConfigured()) {
+            pinErrorFlow.value = null
+            isSessionUnlockedFlow.value = false
+        }
+    }
+
+    fun onAppMovedToBackground() {
+        if (backgroundTimestampMillis == 0L) {
+            backgroundTimestampMillis = System.currentTimeMillis()
+        }
+    }
+
+    fun onAppReturnedToForeground() {
+        val prefs = uiState.value.preferences
+        val bgAt = backgroundTimestampMillis
+        backgroundTimestampMillis = 0L
+        if (prefs.appLockEnabled && vaultManager.hasPinConfigured() && bgAt > 0L) {
+            val elapsedMs = (System.currentTimeMillis() - bgAt).coerceAtLeast(0L)
+            val thresholdMs = prefs.autoLockTimeout.seconds * 1000L
+            if (elapsedMs >= thresholdMs) {
+                pinErrorFlow.value = null
+                isSessionUnlockedFlow.value = false
+            }
+        }
+        refreshSecurityPosture()
+    }
+
+    fun refreshSecurityPosture() {
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            securityPostureFlow.value = SecurityPostureChecker.inspect(
+                context = getApplication(),
+                vaultManager = vaultManager,
+                screenshotShieldEnabled = prefs.screenshotProtectionEnabled,
+                appLockEnabled = prefs.appLockEnabled
+            )
+        }
+    }
+
+    private fun startLockoutCountdown() {
+        lockoutCountdownJob?.cancel()
+        lockoutCountdownJob = viewModelScope.launch {
+            while (true) {
+                val rem = vaultManager.remainingLockoutSeconds()
+                pinLockoutSecondsFlow.value = rem
+                if (rem <= 0L) {
+                    pinErrorFlow.value = null
+                    break
+                }
+                val prefs = uiState.value.preferences
+                pinErrorFlow.value = localizedCtx(prefs.language).getString(R.string.pin_locked_out_seconds, rem)
+                delay(1000L)
+            }
+        }
+    }
+
     fun clearAllData() {
         viewModelScope.launch {
             financeRepo.clearAllLocalData()
@@ -880,5 +1080,12 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         val range: NetWorthRange,
         val isRefreshing: Boolean,
         val quoteStatusMessage: String?
+    )
+
+    private data class SecurityUiBundle(
+        val isSessionUnlocked: Boolean,
+        val pinErrorMessage: String?,
+        val pinLockoutSecondsRemaining: Long,
+        val securityPosture: SecurityPostureReport?
     )
 }

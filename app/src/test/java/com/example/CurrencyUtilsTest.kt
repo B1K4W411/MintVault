@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.preferences.AppLanguage
+import com.example.data.preferences.AutoLockTimeout
 import com.example.data.preferences.SupportedCurrency
 import com.example.util.CurrencyUtils
 import org.junit.Assert.assertEquals
@@ -74,5 +75,14 @@ class CurrencyUtilsTest {
         assertEquals(880.0, CurrencyUtils.usdToNative(1000.0, "CHF", rates), 0.001)
         assertEquals("₩139,000", CurrencyUtils.formatNativeMoney(139000.0, "KRW", locale = Locale.US))
         assertEquals("฿3,450.00", CurrencyUtils.formatNativeMoney(3450.0, "THB", locale = Locale.US))
+    }
+
+    @Test
+    fun `privacy masking hides sensitive formatted amounts and auto-lock maps cleanly`() {
+        assertEquals("••••••", CurrencyUtils.maskIfPrivate("$12,345.67", true))
+        assertEquals("$12,345.67", CurrencyUtils.maskIfPrivate("$12,345.67", false))
+        assertEquals(AutoLockTimeout.IMMEDIATE, AutoLockTimeout.fromSeconds(0))
+        assertEquals(AutoLockTimeout.ONE_MINUTE, AutoLockTimeout.fromSeconds(60))
+        assertEquals(AutoLockTimeout.FIVE_MINUTES, AutoLockTimeout.fromSeconds(300))
     }
 }

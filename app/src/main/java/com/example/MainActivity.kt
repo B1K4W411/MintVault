@@ -1,9 +1,11 @@
 package com.example
 
 import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +24,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
@@ -27,9 +37,12 @@ import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,6 +91,7 @@ import com.example.data.local.SavingsGoalEntity
 import com.example.data.local.StockHoldingEntity
 import com.example.data.local.WealthAccountEntity
 import com.example.notifications.BudgetAlertNotifier
+import com.example.ui.components.AppPrivacyCurtain
 import com.example.ui.components.AddEditBudgetSheet
 import com.example.ui.components.AddEditDebtSheet
 import com.example.ui.components.AddEditGoalSheet
@@ -89,6 +103,7 @@ import com.example.ui.components.ContributeGoalSheet
 import com.example.ui.components.ManageAccountsSheet
 import com.example.ui.components.PayDebtSheet
 import com.example.ui.components.PickOverviewWidgetSheet
+import com.example.ui.components.VaultLockScreen
 import com.example.ui.screens.BudgetsScreen
 import com.example.ui.screens.GoalsScreen
 import com.example.ui.screens.OverviewScreen
@@ -111,9 +126,17 @@ private data class NavTab(
     val unselectedIcon: ImageVector
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Enable screenshot/screen-recording shield before the very first frame is drawn
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { window.setHideOverlayWindows(true) }
+        }
         enableEdgeToEdge()
         setContent {
             MintVaultRoot()
@@ -180,6 +203,64 @@ fun MintVaultApp(
     var showAccountsSheet by remember { mutableStateOf(false) }
     var showPickWidgetsSheet by remember { mutableStateOf(false) }
     var askedNotificationOnce by remember { mutableStateOf(false) }
+    var isInPrivacyCurtain by remember { mutableStateOf(false) }
+
+    val activity = remember(context) { context.findFragmentActivity() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Sync FLAG_SECURE dynamically with user preference (active by default)
+    LaunchedEffect(state.preferences.screenshotProtectionEnabled, activity) {
+        val window = activity?.window ?: return@LaunchedEffect
+        if (state.preferences.screenshotProtectionEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    // Privacy curtain in Recent Apps switcher + Auto-Lock lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    isInPrivacyCurtain = true
+                    viewModel.onAppMovedToBackground()
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    isInPrivacyCurtain = false
+                    viewModel.onAppReturnedToForeground()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    fun launchBiometricPrompt() {
+        val hostActivity = activity ?: return
+        val prompt = BiometricPrompt(
+            hostActivity,
+            ContextCompat.getMainExecutor(hostActivity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    viewModel.unlockViaBiometricSuccess()
+                }
+            }
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(context.getString(R.string.biometric_prompt_title))
+            .setSubtitle(context.getString(R.string.biometric_prompt_subtitle))
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+            .build()
+        runCatching { prompt.authenticate(promptInfo) }
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -229,8 +310,9 @@ fun MintVaultApp(
 
     val showChrome = currentRoute != ROUTE_SETTINGS
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
+    Box(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 600.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useRail && showChrome) {
@@ -306,6 +388,32 @@ fun MintVaultApp(
                                 }
                             },
                             actions = {
+                                IconButton(
+                                    onClick = viewModel::togglePrivacyMask,
+                                    modifier = Modifier.testTag("privacy_mask_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (state.preferences.privacyMaskEnabled) {
+                                            Icons.Rounded.VisibilityOff
+                                        } else {
+                                            Icons.Rounded.Visibility
+                                        },
+                                        contentDescription = stringResource(R.string.toggle_privacy_mask),
+                                        tint = if (state.preferences.privacyMaskEnabled) colors.primary else colors.onSurface
+                                    )
+                                }
+                                if (state.preferences.appLockEnabled && state.hasPinConfigured) {
+                                    IconButton(
+                                        onClick = viewModel::lockVaultNow,
+                                        modifier = Modifier.testTag("lock_vault_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = stringResource(R.string.lock_vault_now),
+                                            tint = colors.primary
+                                        )
+                                    }
+                                }
                                 IconButton(
                                     onClick = { navController.navigate(ROUTE_SETTINGS) },
                                     modifier = Modifier.testTag("settings_button")
@@ -475,6 +583,16 @@ fun MintVaultApp(
                             onSelectCurrency = viewModel::setDisplayCurrency,
                             onToggleNotifications = viewModel::setNotificationsEnabled,
                             onToggleExpenseNotifications = viewModel::setExpenseNotificationsEnabled,
+                            onToggleScreenshotProtection = viewModel::setScreenshotProtectionEnabled,
+                            onTogglePrivacyMask = viewModel::setPrivacyMaskEnabled,
+                            onToggleBiometricUnlock = viewModel::setBiometricUnlockEnabled,
+                            onSelectAutoLockTimeout = viewModel::setAutoLockTimeout,
+                            onSaveVaultPin = viewModel::setupOrChangePin,
+                            onDisableVaultLock = viewModel::disableAppLock,
+                            onLockVaultNow = {
+                                navController.popBackStack()
+                                viewModel.lockVaultNow()
+                            },
                             onManageAccounts = { showAccountsSheet = true },
                             onClearAllData = viewModel::clearAllData,
                             onBack = { navController.popBackStack() }
@@ -482,6 +600,23 @@ fun MintVaultApp(
                     }
                 }
             }
+        }
+        }
+
+        if (state.isVaultLocked) {
+            VaultLockScreen(
+                canUseBiometrics = state.canUseBiometrics,
+                biometricEnabled = state.preferences.biometricUnlockEnabled,
+                lockoutSecondsRemaining = state.pinLockoutSecondsRemaining,
+                errorMessage = state.pinErrorMessage,
+                onSubmitPin = viewModel::submitUnlockPin,
+                onRequestBiometricUnlock = { launchBiometricPrompt() },
+                modifier = Modifier.testTag("vault_lock_screen")
+            )
+        }
+
+        if (isInPrivacyCurtain && state.preferences.screenshotProtectionEnabled) {
+            AppPrivacyCurtain()
         }
     }
 
@@ -664,4 +799,10 @@ fun MintVaultApp(
             onDismiss = { showPickWidgetsSheet = false }
         )
     }
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }

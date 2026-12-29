@@ -96,6 +96,7 @@ fun OverviewScreen(
     val categoryLookup = state.categories.associateBy { it.category.id }
     val colors = MaterialTheme.colorScheme
     val enabledWidgets = state.preferences.enabledOverviewWidgets
+    val isPrivate = state.preferences.privacyMaskEnabled
     val debtAccounts = state.wealthAccounts.filter { it.accountType == WealthAccountEntity.TYPE_LIABILITY_DEBT }
     val cashAccounts = state.wealthAccounts.filter { it.accountType == WealthAccountEntity.TYPE_ASSET_CASH }
     val travelCurrencyTotals = remember(cashAccounts) {
@@ -157,11 +158,12 @@ fun OverviewScreen(
                                 style = NumericTextStyles.hero,
                                 color = colors.onSurface,
                                 defaultShowDecimals = !currency.zeroDecimals,
+                                isPrivate = isPrivate,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("total_net_worth_amount")
                             )
-                            AnimatedVisibility(visible = showExactNetWorth) {
+                            AnimatedVisibility(visible = showExactNetWorth && !isPrivate) {
                                 Text(
                                     text = stringResource(R.string.exact_net_worth_tap_hint, exactNetWorthText),
                                     style = MaterialTheme.typography.labelSmall,
@@ -197,6 +199,7 @@ fun OverviewScreen(
                             displayCurrency = currency,
                             ratesPerUsd = rates,
                             accent = colors.secondary,
+                            isPrivate = isPrivate,
                             modifier = Modifier.weight(1f)
                         )
                         WealthPill(
@@ -205,6 +208,7 @@ fun OverviewScreen(
                             displayCurrency = currency,
                             ratesPerUsd = rates,
                             accent = colors.primary,
+                            isPrivate = isPrivate,
                             modifier = Modifier.weight(1f)
                         )
                         WealthPill(
@@ -213,6 +217,7 @@ fun OverviewScreen(
                             displayCurrency = currency,
                             ratesPerUsd = rates,
                             accent = colors.primary,
+                            isPrivate = isPrivate,
                             modifier = Modifier.weight(1f)
                         )
                         WealthPill(
@@ -221,6 +226,7 @@ fun OverviewScreen(
                             displayCurrency = currency,
                             ratesPerUsd = rates,
                             accent = colors.error,
+                            isPrivate = isPrivate,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -247,7 +253,7 @@ fun OverviewScreen(
                                         border = BorderStroke(1.dp, colors.outlineVariant)
                                     ) {
                                         Text(
-                                            text = "$code ${CurrencyUtils.formatNativeMoney(nativeSum, code)}",
+                                            text = "$code ${CurrencyUtils.maskIfPrivate(CurrencyUtils.formatNativeMoney(nativeSum, code), isPrivate)}",
                                             style = NumericTextStyles.figureSmall,
                                             color = colors.onSurface,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -858,7 +864,8 @@ private fun ResponsiveCompactMoneyText(
     color: Color,
     modifier: Modifier = Modifier,
     defaultShowDecimals: Boolean = !displayCurrency.zeroDecimals,
-    includeSign: Boolean = false
+    includeSign: Boolean = false,
+    isPrivate: Boolean = false
 ) {
     val textMeasurer = rememberTextMeasurer()
     val displayAmount = remember(usdAmount, displayCurrency, ratesPerUsd) {
@@ -893,29 +900,33 @@ private fun ResponsiveCompactMoneyText(
 
     BoxWithConstraints(modifier = modifier) {
         val availableWidthPx = constraints.maxWidth
-        val chosenText = remember(
-            availableWidthPx,
-            fullText,
-            noDecimalsText,
-            compactText,
-            displayAmount,
-            style
-        ) {
-            val fullWidth = textMeasurer.measure(
-                text = fullText,
-                style = style,
-                maxLines = 1,
-                softWrap = false
-            ).size.width
+        val chosenText = if (isPrivate) {
+            "••••••"
+        } else {
+            remember(
+                availableWidthPx,
+                fullText,
+                noDecimalsText,
+                compactText,
+                displayAmount,
+                style
+            ) {
+                val fullWidth = textMeasurer.measure(
+                    text = fullText,
+                    style = style,
+                    maxLines = 1,
+                    softWrap = false
+                ).size.width
 
-            if (fullWidth <= availableWidthPx) {
-                fullText
-            } else if (abs(displayAmount) >= 1_000_000.0) {
-                compactText
-            } else if (defaultShowDecimals) {
-                noDecimalsText
-            } else {
-                fullText
+                if (fullWidth <= availableWidthPx) {
+                    fullText
+                } else if (abs(displayAmount) >= 1_000_000.0) {
+                    compactText
+                } else if (defaultShowDecimals) {
+                    noDecimalsText
+                } else {
+                    fullText
+                }
             }
         }
 
@@ -937,6 +948,7 @@ private fun WealthPill(
     displayCurrency: SupportedCurrency,
     ratesPerUsd: Map<String, Double>,
     accent: Color,
+    isPrivate: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -960,6 +972,7 @@ private fun WealthPill(
             style = NumericTextStyles.figureSmall,
             color = accent,
             defaultShowDecimals = false,
+            isPrivate = isPrivate,
             modifier = Modifier.fillMaxWidth()
         )
     }

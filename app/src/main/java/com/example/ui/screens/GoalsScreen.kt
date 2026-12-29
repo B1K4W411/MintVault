@@ -59,6 +59,7 @@ fun GoalsScreen(
 ) {
     val currency = state.preferences.displayCurrency
     val rates = state.preferences.fxRatesPerUsd
+    val isPrivate = state.preferences.privacyMaskEnabled
     val completedCount = state.savingsGoals.count { it.currentAmountUsd >= it.targetAmountUsd && it.targetAmountUsd > 0.0 }
     val totalTargetUsd = state.savingsGoals.sumOf { it.targetAmountUsd }
     val colors = MaterialTheme.colorScheme
@@ -83,7 +84,10 @@ fun GoalsScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = CurrencyUtils.formatUsdAsDisplay(state.totalSavingsUsd, currency, rates),
+                            text = CurrencyUtils.maskIfPrivate(
+                                CurrencyUtils.formatUsdAsDisplay(state.totalSavingsUsd, currency, rates),
+                                isPrivate
+                            ),
                             style = NumericTextStyles.hero,
                             color = colors.primary
                         )
@@ -96,7 +100,10 @@ fun GoalsScreen(
                                     R.string.goals_summary_line,
                                     state.savingsGoals.size,
                                     completedCount,
-                                    CurrencyUtils.formatUsdAsDisplay(totalTargetUsd, currency, rates, showDecimals = false)
+                                    CurrencyUtils.maskIfPrivate(
+                                        CurrencyUtils.formatUsdAsDisplay(totalTargetUsd, currency, rates, showDecimals = false),
+                                        isPrivate
+                                    )
                                 )
                             },
                             style = MaterialTheme.typography.bodyMedium,

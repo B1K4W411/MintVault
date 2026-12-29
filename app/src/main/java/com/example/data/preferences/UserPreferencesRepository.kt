@@ -93,6 +93,18 @@ enum class OverviewWidget(val key: String) {
     }
 }
 
+enum class AutoLockTimeout(val seconds: Int) {
+    IMMEDIATE(0),
+    ONE_MINUTE(60),
+    FIVE_MINUTES(300);
+
+    companion object {
+        fun fromSeconds(seconds: Int?): AutoLockTimeout {
+            return entries.firstOrNull { it.seconds == seconds } ?: IMMEDIATE
+        }
+    }
+}
+
 data class UserPreferences(
     val displayCurrency: SupportedCurrency = SupportedCurrency.USD,
     val language: AppLanguage = AppLanguage.SYSTEM,
@@ -100,7 +112,12 @@ data class UserPreferences(
     val expenseNotificationsEnabled: Boolean = true,
     val themePreset: AppThemePreset = AppThemePreset.OBSIDIAN_MINT,
     val fxRatesPerUsd: Map<String, Double> = SupportedCurrency.entries.associate { it.code to it.fallbackRatePerUsd },
-    val enabledOverviewWidgets: List<OverviewWidget> = emptyList()
+    val enabledOverviewWidgets: List<OverviewWidget> = emptyList(),
+    val screenshotProtectionEnabled: Boolean = true,
+    val appLockEnabled: Boolean = false,
+    val biometricUnlockEnabled: Boolean = true,
+    val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.IMMEDIATE,
+    val privacyMaskEnabled: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -113,6 +130,11 @@ class UserPreferencesRepository(private val context: Context) {
         val THEME_PRESET = stringPreferencesKey("theme_preset")
         val FX_RATES_SERIALIZED = stringPreferencesKey("fx_rates_serialized")
         val OVERVIEW_WIDGETS = stringPreferencesKey("overview_widgets")
+        val SCREENSHOT_PROTECTION_ENABLED = booleanPreferencesKey("screenshot_protection_enabled")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val BIOMETRIC_UNLOCK_ENABLED = booleanPreferencesKey("biometric_unlock_enabled")
+        val AUTO_LOCK_SECONDS = androidx.datastore.preferences.core.intPreferencesKey("auto_lock_seconds")
+        val PRIVACY_MASK_ENABLED = booleanPreferencesKey("privacy_mask_enabled")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -123,6 +145,11 @@ class UserPreferencesRepository(private val context: Context) {
         val themePreset = AppThemePreset.fromKey(prefs[Keys.THEME_PRESET])
         val parsedRates = parseRates(prefs[Keys.FX_RATES_SERIALIZED])
         val widgets = OverviewWidget.deserialize(prefs[Keys.OVERVIEW_WIDGETS])
+        val screenshotProtection = prefs[Keys.SCREENSHOT_PROTECTION_ENABLED] ?: true
+        val appLock = prefs[Keys.APP_LOCK_ENABLED] ?: false
+        val biometricUnlock = prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] ?: true
+        val autoLock = AutoLockTimeout.fromSeconds(prefs[Keys.AUTO_LOCK_SECONDS])
+        val privacyMask = prefs[Keys.PRIVACY_MASK_ENABLED] ?: false
         UserPreferences(
             displayCurrency = currency,
             language = language,
@@ -130,7 +157,12 @@ class UserPreferencesRepository(private val context: Context) {
             expenseNotificationsEnabled = expenseNotificationsEnabled,
             themePreset = themePreset,
             fxRatesPerUsd = parsedRates,
-            enabledOverviewWidgets = widgets
+            enabledOverviewWidgets = widgets,
+            screenshotProtectionEnabled = screenshotProtection,
+            appLockEnabled = appLock,
+            biometricUnlockEnabled = biometricUnlock,
+            autoLockTimeout = autoLock,
+            privacyMaskEnabled = privacyMask
         )
     }
 
@@ -161,6 +193,36 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setThemePreset(preset: AppThemePreset) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_PRESET] = preset.key
+        }
+    }
+
+    suspend fun setScreenshotProtectionEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.SCREENSHOT_PROTECTION_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setBiometricUnlockEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAutoLockTimeout(timeout: AutoLockTimeout) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AUTO_LOCK_SECONDS] = timeout.seconds
+        }
+    }
+
+    suspend fun setPrivacyMaskEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PRIVACY_MASK_ENABLED] = enabled
         }
     }
 

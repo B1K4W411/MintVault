@@ -34,16 +34,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,8 +82,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.preferences.AppLanguage
+import com.example.data.preferences.AutoLockTimeout
 import com.example.data.preferences.SupportedCurrency
 import com.example.notifications.BudgetAlertNotifier
+import com.example.ui.components.SetupPinSheet
 import com.example.ui.components.WealthCard
 import com.example.ui.theme.AppThemePreset
 import com.example.ui.theme.NumericTextStyles
@@ -93,6 +101,13 @@ fun SettingsScreen(
     onSelectCurrency: (SupportedCurrency) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onToggleExpenseNotifications: (Boolean) -> Unit,
+    onToggleScreenshotProtection: (Boolean) -> Unit,
+    onTogglePrivacyMask: (Boolean) -> Unit,
+    onToggleBiometricUnlock: (Boolean) -> Unit,
+    onSelectAutoLockTimeout: (AutoLockTimeout) -> Unit,
+    onSaveVaultPin: (String) -> Boolean,
+    onDisableVaultLock: () -> Unit,
+    onLockVaultNow: () -> Unit,
     onManageAccounts: () -> Unit,
     onClearAllData: () -> Unit,
     onBack: () -> Unit,
@@ -101,6 +116,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val notifier = remember(context) { BudgetAlertNotifier(context) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showPinSetupSheet by remember { mutableStateOf(false) }
     var permissionDeniedNote by remember { mutableStateOf(false) }
     var pendingToggleAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -396,6 +412,275 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Security & Privacy Shield Card
+            item {
+                val posture = state.securityPosture
+                val pinActive = state.preferences.appLockEnabled && state.hasPinConfigured
+
+                WealthCard(borderColor = colors.primary.copy(alpha = 0.35f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = stringResource(R.string.security_privacy_section),
+                                tint = colors.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.security_privacy_section),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        if (posture != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.primaryContainer
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.security_safeguards_summary,
+                                        posture.activeSafeguardCount,
+                                        posture.totalSafeguardCount
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Screenshot & Screen Recording Block (FLAG_SECURE)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.screenshot_shield_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.screenshot_shield_sub),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Switch(
+                            checked = state.preferences.screenshotProtectionEnabled,
+                            onCheckedChange = onToggleScreenshotProtection,
+                            modifier = Modifier.testTag("screenshot_shield_switch")
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = colors.outline.copy(alpha = 0.5f)
+                    )
+
+                    // App Vault PIN Lock
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.app_vault_lock_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(
+                                    if (pinActive) R.string.app_vault_lock_sub_on else R.string.app_vault_lock_sub_off
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Switch(
+                            checked = pinActive,
+                            onCheckedChange = { enable ->
+                                if (enable) {
+                                    showPinSetupSheet = true
+                                } else {
+                                    onDisableVaultLock()
+                                }
+                            },
+                            modifier = Modifier.testTag("vault_pin_lock_switch")
+                        )
+                    }
+
+                    if (pinActive) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = { showPinSetupSheet = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("change_pin_button")
+                            ) {
+                                Text(stringResource(R.string.change_vault_pin))
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    onLockVaultNow()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_lock_now_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(R.string.lock_vault_now))
+                            }
+                        }
+
+                        if (state.canUseBiometrics) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.biometric_unlock_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.biometric_unlock_sub),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Switch(
+                                    checked = state.preferences.biometricUnlockEnabled,
+                                    onCheckedChange = onToggleBiometricUnlock,
+                                    modifier = Modifier.testTag("biometric_unlock_switch")
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.auto_lock_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                AutoLockTimeout.IMMEDIATE to R.string.auto_lock_immediate,
+                                AutoLockTimeout.ONE_MINUTE to R.string.auto_lock_1m,
+                                AutoLockTimeout.FIVE_MINUTES to R.string.auto_lock_5m
+                            ).forEach { (timeout, labelRes) ->
+                                val selected = state.preferences.autoLockTimeout == timeout
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectAutoLockTimeout(timeout) },
+                                    label = { Text(stringResource(labelRes)) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = colors.primaryContainer,
+                                        selectedLabelColor = colors.primary
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = colors.outline.copy(alpha = 0.5f)
+                    )
+
+                    // Discreet Balance Masking
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.privacy_mask_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.privacy_mask_sub),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Switch(
+                            checked = state.preferences.privacyMaskEnabled,
+                            onCheckedChange = onTogglePrivacyMask,
+                            modifier = Modifier.testTag("privacy_mask_switch")
+                        )
+                    }
+
+                    if (posture != null) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = colors.outline.copy(alpha = 0.5f)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SecurityCheckRow(
+                                label = stringResource(R.string.safeguard_overlay_title),
+                                active = posture.antiOverlayShieldActive
+                            )
+                            SecurityCheckRow(
+                                label = stringResource(R.string.safeguard_backup_title),
+                                active = posture.backupsBlocked
+                            )
+                            SecurityCheckRow(
+                                label = stringResource(R.string.safeguard_tls_title),
+                                active = posture.tlsEnforced
+                            )
+                            SecurityCheckRow(
+                                label = stringResource(R.string.safeguard_keystore_title),
+                                active = posture.keystoreHardwareBacked
+                            )
+                            SecurityCheckRow(
+                                label = stringResource(
+                                    if (posture.deviceIntegrityClean) R.string.safeguard_integrity_clean
+                                    else R.string.safeguard_integrity_warning
+                                ),
+                                active = posture.deviceIntegrityClean
+                            )
                         }
                     }
                 }
@@ -706,6 +991,39 @@ fun SettingsScreen(
                     Text(stringResource(R.string.cancel))
                 }
             }
+        )
+    }
+
+    if (showPinSetupSheet) {
+        SetupPinSheet(
+            isChangingExisting = state.hasPinConfigured,
+            onSavePin = onSaveVaultPin,
+            onDismiss = { showPinSetupSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun SecurityCheckRow(
+    label: String,
+    active: Boolean
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = if (active) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+            contentDescription = null,
+            tint = if (active) colors.primary else colors.tertiary,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (active) colors.onSurfaceVariant else colors.tertiary
         )
     }
 }

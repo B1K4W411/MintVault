@@ -196,6 +196,10 @@ object CurrencyUtils {
         }
         return String.format(locale, "%s%.2f%%", sign, abs(value))
     }
+
+    fun maskIfPrivate(formatted: String, isPrivate: Boolean): String {
+        return if (isPrivate) "••••••" else formatted
+    }
 }
 
 object DateUtils {

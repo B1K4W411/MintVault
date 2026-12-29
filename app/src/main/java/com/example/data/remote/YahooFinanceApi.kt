@@ -1,5 +1,7 @@
 package com.example.data.remote
 
+import com.example.BuildConfig
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -30,9 +32,10 @@ interface YahooFinanceApi {
 
         fun create(): YahooFinanceApi {
             val logging = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
+                level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
             }
             val client = OkHttpClient.Builder()
+                .connectionSpecs(listOf(ConnectionSpec.RESTRICTED_TLS, ConnectionSpec.MODERN_TLS))
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
                         .header(

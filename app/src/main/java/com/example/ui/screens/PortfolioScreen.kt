@@ -62,6 +62,7 @@ fun PortfolioScreen(
 ) {
     val currency = state.preferences.displayCurrency
     val rates = state.preferences.fxRatesPerUsd
+    val isPrivate = state.preferences.privacyMaskEnabled
     val colors = MaterialTheme.colorScheme
     val totalGainUsd = state.totalPortfolioValueUsd - state.totalPortfolioCostUsd
     val totalGainPct = if (state.totalPortfolioCostUsd > 0.0) {
@@ -105,7 +106,10 @@ fun PortfolioScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = CurrencyUtils.formatUsdAsDisplay(state.totalPortfolioValueUsd, currency, rates),
+                                text = CurrencyUtils.maskIfPrivate(
+                                    CurrencyUtils.formatUsdAsDisplay(state.totalPortfolioValueUsd, currency, rates),
+                                    isPrivate
+                                ),
                                 style = NumericTextStyles.hero,
                                 color = colors.onSurface
                             )
@@ -150,8 +154,11 @@ fun PortfolioScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = CurrencyUtils.formatUsdAsDisplay(
-                                        state.totalPortfolioDayChangeUsd, currency, rates, includeSign = true
+                                    text = CurrencyUtils.maskIfPrivate(
+                                        CurrencyUtils.formatUsdAsDisplay(
+                                            state.totalPortfolioDayChangeUsd, currency, rates, includeSign = true
+                                        ),
+                                        isPrivate
                                     ),
                                     style = NumericTextStyles.figureMedium,
                                     color = dayColor
@@ -171,7 +178,11 @@ fun PortfolioScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${CurrencyUtils.formatUsdAsDisplay(totalGainUsd, currency, rates, includeSign = true)} (${CurrencyUtils.formatPercent(totalGainPct, includeSign = true)})",
+                                    text = if (isPrivate) {
+                                        "••••••"
+                                    } else {
+                                        "${CurrencyUtils.formatUsdAsDisplay(totalGainUsd, currency, rates, includeSign = true)} (${CurrencyUtils.formatPercent(totalGainPct, includeSign = true)})"
+                                    },
                                     style = NumericTextStyles.figureMedium,
                                     color = totalGainColor,
                                     maxLines = 1,

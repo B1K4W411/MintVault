@@ -96,6 +96,7 @@ fun BudgetsScreen(
 ) {
     val currency = state.preferences.displayCurrency
     val rates = state.preferences.fxRatesPerUsd
+    val isPrivate = state.preferences.privacyMaskEnabled
     var selectedCategoryFilter by remember { mutableStateOf<Long?>(null) }
     val colors = MaterialTheme.colorScheme
 
@@ -175,8 +176,11 @@ fun BudgetsScreen(
                 ) {
                     SpendingDonutChart(
                         categories = state.categories,
-                        totalSpentFormatted = CurrencyUtils.formatUsdAsDisplay(
-                            state.totalMonthlySpentUsd, currency, rates, showDecimals = false
+                        totalSpentFormatted = CurrencyUtils.maskIfPrivate(
+                            CurrencyUtils.formatUsdAsDisplay(
+                                state.totalMonthlySpentUsd, currency, rates, showDecimals = false
+                            ),
+                            isPrivate
                         ),
                         centerSubtitle = stringResource(R.string.spent_label),
                         size = 148.dp,
@@ -314,7 +318,10 @@ fun BudgetsScreen(
                                 color = colors.onSurfaceVariant
                             )
                             Text(
-                                text = CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyIncomeUsd, currency, rates),
+                                text = CurrencyUtils.maskIfPrivate(
+                                    CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyIncomeUsd, currency, rates),
+                                    isPrivate
+                                ),
                                 style = NumericTextStyles.figureLarge,
                                 color = colors.primary
                             )
@@ -326,7 +333,10 @@ fun BudgetsScreen(
                                 color = colors.onSurfaceVariant
                             )
                             Text(
-                                text = CurrencyUtils.formatUsdAsDisplay(state.monthlyNetCashFlowUsd, currency, rates, includeSign = true),
+                                text = CurrencyUtils.maskIfPrivate(
+                                    CurrencyUtils.formatUsdAsDisplay(state.monthlyNetCashFlowUsd, currency, rates, includeSign = true),
+                                    isPrivate
+                                ),
                                 style = NumericTextStyles.figureMedium,
                                 color = if (state.monthlyNetCashFlowUsd >= 0.0) colors.primary else colors.error
                             )
@@ -634,7 +644,10 @@ fun BudgetsScreen(
                                 color = colors.onSurfaceVariant
                             )
                             Text(
-                                text = "-${CurrencyUtils.formatUsdAsDisplay(state.totalLiabilitiesUsd, currency, rates)}",
+                                text = CurrencyUtils.maskIfPrivate(
+                                    "-${CurrencyUtils.formatUsdAsDisplay(state.totalLiabilitiesUsd, currency, rates)}",
+                                    isPrivate
+                                ),
                                 style = NumericTextStyles.figureLarge,
                                 color = colors.error
                             )
@@ -647,7 +660,10 @@ fun BudgetsScreen(
                                     color = colors.onSurfaceVariant
                                 )
                                 Text(
-                                    text = CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyDebtPaymentUsd, currency, rates),
+                                    text = CurrencyUtils.maskIfPrivate(
+                                        CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyDebtPaymentUsd, currency, rates),
+                                        isPrivate
+                                    ),
                                     style = NumericTextStyles.figureMedium,
                                     color = colors.onSurface
                                 )
