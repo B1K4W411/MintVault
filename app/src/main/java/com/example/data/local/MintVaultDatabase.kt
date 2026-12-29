@@ -16,9 +16,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SavingsGoalEntity::class,
         WealthAccountEntity::class,
         StockHoldingEntity::class,
-        NetWorthSnapshotEntity::class
+        NetWorthSnapshotEntity::class,
+        DividendEntity::class,
+        ManualAssetEntity::class,
+        AuthAuditLogEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class MintVaultDatabase : RoomDatabase() {
@@ -30,6 +33,9 @@ abstract class MintVaultDatabase : RoomDatabase() {
     abstract fun wealthAccountDao(): WealthAccountDao
     abstract fun stockHoldingDao(): StockHoldingDao
     abstract fun netWorthSnapshotDao(): NetWorthSnapshotDao
+    abstract fun dividendDao(): DividendDao
+    abstract fun manualAssetDao(): ManualAssetDao
+    abstract fun authAuditLogDao(): AuthAuditLogDao
 
     companion object {
         @Volatile
@@ -120,6 +126,52 @@ abstract class MintVaultDatabase : RoomDatabase() {
             }
         }
 
+        @Volatile
+        private var GHOST_INSTANCE: MintVaultDatabase? = null
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `dividends` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `symbol` TEXT NOT NULL,
+                        `amountUsd` REAL NOT NULL,
+                        `payDateMillis` INTEGER NOT NULL,
+                        `isReceived` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `manual_assets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `assetType` TEXT NOT NULL,
+                        `valuationUsd` REAL NOT NULL,
+                        `nativeValuation` REAL NOT NULL,
+                        `currencyCode` TEXT NOT NULL,
+                        `quantity` REAL NOT NULL,
+                        `unitLabel` TEXT NOT NULL,
+                        `purchasePriceUsd` REAL NOT NULL,
+                        `updatedAtMillis` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `auth_audit_logs` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `eventType` TEXT NOT NULL,
+                        `timestampMillis` INTEGER NOT NULL,
+                        `details` TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): MintVaultDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -132,11 +184,37 @@ abstract class MintVaultDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
                     .also { INSTANCE = it }
             }
         }
+
+        /**
+         * Physically separate SQLite database used exclusively in Ghost / Demo Mode.
+         * Real financial records in mintvault_finance.db are never opened or modified.
+         */
+        fun getGhostInstance(context: Context): MintVaultDatabase {
+            return GHOST_INSTANCE ?: synchronized(this) {
+                GHOST_INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    MintVaultDatabase::class.java,
+                    "mintvault_ghost_demo.db"
+                )
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
+                    )
+                    .build()
+                    .also { GHOST_INSTANCE = it }
+            }
+        }
     }
 }
+

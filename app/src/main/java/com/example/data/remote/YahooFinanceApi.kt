@@ -30,13 +30,16 @@ interface YahooFinanceApi {
     companion object {
         private const val BASE_URL = "https://query1.finance.yahoo.com/"
 
-        fun create(): YahooFinanceApi {
+        fun create(isOfflineModeEnabled: () -> Boolean = { false }): YahooFinanceApi {
             val logging = HttpLoggingInterceptor().apply {
                 level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
             }
             val client = OkHttpClient.Builder()
                 .connectionSpecs(listOf(ConnectionSpec.RESTRICTED_TLS, ConnectionSpec.MODERN_TLS))
                 .addInterceptor { chain ->
+                    if (isOfflineModeEnabled()) {
+                        throw java.io.IOException("Offline Only Mode is active — external requests are blocked.")
+                    }
                     val request = chain.request().newBuilder()
                         .header(
                             "User-Agent",

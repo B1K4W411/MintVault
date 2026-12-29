@@ -15,15 +15,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -36,6 +41,8 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PieChart
@@ -43,6 +50,7 @@ import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,7 +67,9 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -99,10 +109,15 @@ import com.example.ui.components.AddEditHoldingSheet
 import com.example.ui.components.AddEditIncomeSheet
 import com.example.ui.components.AddEditRecurringExpenseSheet
 import com.example.ui.components.AddExpenseSheet
+import com.example.ui.components.ConfirmRestoreBackupDialog
 import com.example.ui.components.ContributeGoalSheet
+import com.example.ui.components.EncryptedBackupSheet
+import com.example.ui.components.FinancialToolsSheet
 import com.example.ui.components.ManageAccountsSheet
+import com.example.ui.components.ManualHoldingPriceSheet
 import com.example.ui.components.PayDebtSheet
 import com.example.ui.components.PickOverviewWidgetSheet
+import com.example.ui.components.PrivacyDashboardSheet
 import com.example.ui.components.VaultLockScreen
 import com.example.ui.screens.BudgetsScreen
 import com.example.ui.screens.GoalsScreen
@@ -111,6 +126,8 @@ import com.example.ui.screens.PortfolioScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.MintVaultTheme
 import com.example.ui.viewmodel.MainFinanceViewModel
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 private const val ROUTE_OVERVIEW = "overview"
@@ -205,16 +222,23 @@ fun MintVaultApp(
     var holdingSheetState by remember { mutableStateOf<Pair<Boolean, StockHoldingEntity?>>(false to null) }
     var showAccountsSheet by remember { mutableStateOf(false) }
     var showPickWidgetsSheet by remember { mutableStateOf(false) }
+    var showPrivacyDashboardSheet by remember { mutableStateOf(false) }
+    var showEncryptedBackupSheet by remember { mutableStateOf(false) }
+    var showFinancialToolsSheet by remember { mutableStateOf(false) }
+    var manualPriceTarget by remember { mutableStateOf<StockHoldingEntity?>(null) }
+    var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingImportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingImportErrorCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var askedNotificationOnce by remember { mutableStateOf(false) }
     var isInPrivacyCurtain by remember { mutableStateOf(false) }
 
     val activity = remember(context) { context.findFragmentActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Sync FLAG_SECURE dynamically with user preference (active by default)
-    LaunchedEffect(state.preferences.screenshotProtectionEnabled, activity) {
+    // Sync FLAG_SECURE dynamically: allow screenshots ONLY while viewing fictional Ghost Mode data
+    LaunchedEffect(state.preferences.screenshotProtectionEnabled, state.isGhostMode, activity) {
         val window = activity?.window ?: return@LaunchedEffect
-        if (state.preferences.screenshotProtectionEnabled) {
+        if (state.preferences.screenshotProtectionEnabled && !state.isGhostMode) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -242,20 +266,24 @@ fun MintVaultApp(
         }
     }
 
-    fun launchBiometricPrompt() {
+    fun launchBiometricPrompt(
+        title: String = context.getString(R.string.biometric_prompt_title),
+        subtitle: String = context.getString(R.string.biometric_prompt_subtitle),
+        onSuccess: () -> Unit = { viewModel.unlockViaBiometricSuccess() }
+    ) {
         val hostActivity = activity ?: return
         val prompt = BiometricPrompt(
             hostActivity,
             ContextCompat.getMainExecutor(hostActivity),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    viewModel.unlockViaBiometricSuccess()
+                    onSuccess()
                 }
             }
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(context.getString(R.string.biometric_prompt_title))
-            .setSubtitle(context.getString(R.string.biometric_prompt_subtitle))
+            .setTitle(title)
+            .setSubtitle(subtitle)
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -263,6 +291,47 @@ fun MintVaultApp(
             )
             .build()
         runCatching { prompt.authenticate(promptInfo) }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val pass = pendingExportPassphrase
+        pendingExportPassphrase = null
+        if (uri != null && !pass.isNullOrEmpty()) {
+            viewModel.exportEncryptedBackup(uri, pass)
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val pass = pendingImportPassphrase
+        val onErr = pendingImportErrorCallback
+        pendingImportPassphrase = null
+        pendingImportErrorCallback = null
+        if (uri != null && !pass.isNullOrEmpty()) {
+            viewModel.prepareEncryptedRestore(uri, pass) { err ->
+                onErr?.invoke(err)
+            }
+        }
+    }
+
+    fun requestBackupExport(passphrase: String) {
+        val launchPicker = {
+            pendingExportPassphrase = passphrase
+            val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            exportBackupLauncher.launch("mintvault-backup-$dateStamp.mintvault")
+        }
+        if (state.preferences.appLockEnabled && state.hasPinConfigured && state.canUseBiometrics) {
+            launchBiometricPrompt(
+                title = "Confirm Export",
+                subtitle = "Authenticate before creating an encrypted .mintvault backup",
+                onSuccess = launchPicker
+            )
+        } else {
+            launchPicker()
+        }
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -392,6 +461,16 @@ fun MintVaultApp(
                             },
                             actions = {
                                 IconButton(
+                                    onClick = { showFinancialToolsSheet = true },
+                                    modifier = Modifier.testTag("wealth_tools_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Calculate,
+                                        contentDescription = "Wealth Tools and Assets",
+                                        tint = colors.onSurface
+                                    )
+                                }
+                                IconButton(
                                     onClick = viewModel::togglePrivacyMask,
                                     modifier = Modifier.testTag("privacy_mask_toggle")
                                 ) {
@@ -405,7 +484,7 @@ fun MintVaultApp(
                                         tint = if (state.preferences.privacyMaskEnabled) colors.primary else colors.onSurface
                                     )
                                 }
-                                if (state.preferences.appLockEnabled && state.hasPinConfigured) {
+                                if (state.preferences.appLockEnabled && state.hasPinConfigured && !state.isGhostMode) {
                                     IconButton(
                                         onClick = viewModel::lockVaultNow,
                                         modifier = Modifier.testTag("lock_vault_button")
@@ -507,100 +586,210 @@ fun MintVaultApp(
                     }
                 }
             ) { innerPadding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = ROUTE_OVERVIEW,
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    composable(ROUTE_OVERVIEW) {
-                        OverviewScreen(
-                            state = state,
-                            onSelectRange = viewModel::selectNetWorthRange,
-                            onManageAccounts = { showAccountsSheet = true },
-                            onOpenBudgets = { navigateToTab(ROUTE_BUDGETS) },
-                            onOpenGoals = { navigateToTab(ROUTE_GOALS) },
-                            onOpenPortfolio = { navigateToTab(ROUTE_PORTFOLIO) },
-                            onAddExpense = {
-                                ensureNotificationPermissionIfEnabled()
-                                showExpenseSheet = true
-                            },
-                            onAddIncome = { incomeSheetState = true to null },
-                            onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) },
-                            onCustomizeWidgets = { showPickWidgetsSheet = true }
-                        )
+                    if (state.isGhostMode) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .testTag("ghost_mode_banner"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = colors.tertiaryContainer,
+                            border = BorderStroke(1.dp, colors.tertiary.copy(alpha = 0.5f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = colors.tertiary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Ghost Mode · Fictional Data",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = colors.onTertiaryContainer
+                                        )
+                                        Text(
+                                            text = "Real vault isolated · Screenshots allowed",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.onTertiaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
+                                Row {
+                                    TextButton(
+                                        onClick = viewModel::resetGhostModeData,
+                                        modifier = Modifier.testTag("ghost_reset_button")
+                                    ) {
+                                        Text("Reset", color = colors.tertiary)
+                                    }
+                                    TextButton(
+                                        onClick = viewModel::exitGhostMode,
+                                        modifier = Modifier.testTag("ghost_exit_button")
+                                    ) {
+                                        Text("Exit", color = colors.tertiary)
+                                    }
+                                }
+                            }
+                        }
+                    } else if (state.isBackupReminderDue && showChrome) {
+                        Surface(
+                            onClick = { showEncryptedBackupSheet = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .testTag("backup_reminder_banner"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.secondaryContainer.copy(alpha = 0.7f),
+                            border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Backup,
+                                    contentDescription = null,
+                                    tint = colors.secondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Monthly backup due — tap to save an encrypted .mintvault copy.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                     }
-                    composable(ROUTE_BUDGETS) {
-                        BudgetsScreen(
-                            state = state,
-                            onAddCategory = { budgetSheetState = true to null },
-                            onEditCategory = { cat -> budgetSheetState = true to cat },
-                            onAddExpense = {
-                                ensureNotificationPermissionIfEnabled()
-                                showExpenseSheet = true
-                            },
-                            onDeleteExpense = viewModel::deleteExpense,
-                            onAddIncome = { incomeSheetState = true to null },
-                            onEditIncome = { inc -> incomeSheetState = true to inc },
-                            onDeleteIncome = viewModel::deleteIncome,
-                            onAddDebt = { debtSheetState = true to null },
-                            onEditDebt = { debt -> debtSheetState = true to debt },
-                            onPayDebt = { debt -> payDebtTarget = debt },
-                            onDeleteDebt = viewModel::deleteWealthAccount,
-                            onAddRecurring = {
-                                ensureNotificationPermissionIfEnabled()
-                                recurringSheetState = true to null
-                            },
-                            onEditRecurring = { rec -> recurringSheetState = true to rec },
-                            onToggleRecurringActive = viewModel::toggleRecurringExpenseActive
-                        )
-                    }
-                    composable(ROUTE_GOALS) {
-                        GoalsScreen(
-                            state = state,
-                            onCreateGoal = { goalSheetState = true to null },
-                            onEditGoal = { goal -> goalSheetState = true to goal },
-                            onAdjustGoal = { goal, contribute -> contributeSheetState = goal to contribute }
-                        )
-                    }
-                    composable(ROUTE_PORTFOLIO) {
-                        PortfolioScreen(
-                            state = state,
-                            onAddHolding = {
-                                viewModel.clearTickerSearch()
-                                holdingSheetState = true to null
-                            },
-                            onEditHolding = { holding ->
-                                viewModel.clearTickerSearch()
-                                holdingSheetState = true to holding
-                            },
-                            onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) }
-                        )
-                    }
-                    composable(ROUTE_SETTINGS) {
-                        SettingsScreen(
-                            state = state,
-                            onSelectLanguage = viewModel::setLanguage,
-                            onSelectThemeMode = viewModel::setThemeMode,
-                            onSelectAccentColor = viewModel::setAccentColor,
-                            onSelectCurrency = viewModel::setDisplayCurrency,
-                            onToggleNotifications = viewModel::setNotificationsEnabled,
-                            onToggleExpenseNotifications = viewModel::setExpenseNotificationsEnabled,
-                            onToggleScreenshotProtection = viewModel::setScreenshotProtectionEnabled,
-                            onTogglePrivacyMask = viewModel::setPrivacyMaskEnabled,
-                            onToggleBiometricUnlock = viewModel::setBiometricUnlockEnabled,
-                            onSelectAutoLockTimeout = viewModel::setAutoLockTimeout,
-                            onSaveVaultPin = viewModel::setupOrChangePin,
-                            onDisableVaultLock = viewModel::disableAppLock,
-                            onLockVaultNow = {
-                                navController.popBackStack()
-                                viewModel.lockVaultNow()
-                            },
-                            onManageAccounts = { showAccountsSheet = true },
-                            onClearAllData = viewModel::clearAllData,
-                            onBack = { navController.popBackStack() }
-                        )
+
+                    NavHost(
+                        navController = navController,
+                        startDestination = ROUTE_OVERVIEW,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        composable(ROUTE_OVERVIEW) {
+                            OverviewScreen(
+                                state = state,
+                                onSelectRange = viewModel::selectNetWorthRange,
+                                onManageAccounts = { showAccountsSheet = true },
+                                onOpenBudgets = { navigateToTab(ROUTE_BUDGETS) },
+                                onOpenGoals = { navigateToTab(ROUTE_GOALS) },
+                                onOpenPortfolio = { navigateToTab(ROUTE_PORTFOLIO) },
+                                onAddExpense = {
+                                    ensureNotificationPermissionIfEnabled()
+                                    showExpenseSheet = true
+                                },
+                                onAddIncome = { incomeSheetState = true to null },
+                                onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) },
+                                onCustomizeWidgets = { showPickWidgetsSheet = true }
+                            )
+                        }
+                        composable(ROUTE_BUDGETS) {
+                            BudgetsScreen(
+                                state = state,
+                                onAddCategory = { budgetSheetState = true to null },
+                                onEditCategory = { cat -> budgetSheetState = true to cat },
+                                onAddExpense = {
+                                    ensureNotificationPermissionIfEnabled()
+                                    showExpenseSheet = true
+                                },
+                                onDeleteExpense = viewModel::deleteExpense,
+                                onAddIncome = { incomeSheetState = true to null },
+                                onEditIncome = { inc -> incomeSheetState = true to inc },
+                                onDeleteIncome = viewModel::deleteIncome,
+                                onAddDebt = { debtSheetState = true to null },
+                                onEditDebt = { debt -> debtSheetState = true to debt },
+                                onPayDebt = { debt -> payDebtTarget = debt },
+                                onDeleteDebt = viewModel::deleteWealthAccount,
+                                onAddRecurring = {
+                                    ensureNotificationPermissionIfEnabled()
+                                    recurringSheetState = true to null
+                                },
+                                onEditRecurring = { rec -> recurringSheetState = true to rec },
+                                onToggleRecurringActive = viewModel::toggleRecurringExpenseActive
+                            )
+                        }
+                        composable(ROUTE_GOALS) {
+                            GoalsScreen(
+                                state = state,
+                                onCreateGoal = { goalSheetState = true to null },
+                                onEditGoal = { goal -> goalSheetState = true to goal },
+                                onAdjustGoal = { goal, contribute -> contributeSheetState = goal to contribute }
+                            )
+                        }
+                        composable(ROUTE_PORTFOLIO) {
+                            PortfolioScreen(
+                                state = state,
+                                onAddHolding = {
+                                    viewModel.clearTickerSearch()
+                                    holdingSheetState = true to null
+                                },
+                                onEditHolding = { holding ->
+                                    viewModel.clearTickerSearch()
+                                    holdingSheetState = true to holding
+                                },
+                                onEditManualPrice = { holding ->
+                                    manualPriceTarget = holding
+                                },
+                                onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) }
+                            )
+                        }
+                        composable(ROUTE_SETTINGS) {
+                            SettingsScreen(
+                                state = state,
+                                onSelectLanguage = viewModel::setLanguage,
+                                onSelectThemeMode = viewModel::setThemeMode,
+                                onSelectAccentColor = viewModel::setAccentColor,
+                                onSelectCurrency = viewModel::setDisplayCurrency,
+                                onToggleNotifications = viewModel::setNotificationsEnabled,
+                                onToggleExpenseNotifications = viewModel::setExpenseNotificationsEnabled,
+                                onToggleScreenshotProtection = viewModel::setScreenshotProtectionEnabled,
+                                onTogglePrivacyMask = viewModel::setPrivacyMaskEnabled,
+                                onToggleBiometricUnlock = viewModel::setBiometricUnlockEnabled,
+                                onSelectAutoLockTimeout = viewModel::setAutoLockTimeout,
+                                onSaveVaultPin = viewModel::setupOrChangePin,
+                                onDisableVaultLock = viewModel::disableAppLock,
+                                onLockVaultNow = {
+                                    navController.popBackStack()
+                                    viewModel.lockVaultNow()
+                                },
+                                onManageAccounts = { showAccountsSheet = true },
+                                onOpenPrivacyDashboard = { showPrivacyDashboardSheet = true },
+                                onOpenEncryptedBackup = { showEncryptedBackupSheet = true },
+                                onOpenFinancialTools = { showFinancialToolsSheet = true },
+                                onEnterGhostMode = {
+                                    viewModel.enterGhostMode()
+                                    navController.popBackStack()
+                                },
+                                onExitGhostMode = viewModel::exitGhostMode,
+                                onResetGhostMode = viewModel::resetGhostModeData,
+                                onUnlockDarkSide = viewModel::unlockDarkSideEasterEgg,
+                                onClearAllData = viewModel::clearAllData,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
                     }
                 }
             }
@@ -619,7 +808,7 @@ fun MintVaultApp(
             )
         }
 
-        if (isInPrivacyCurtain && state.preferences.screenshotProtectionEnabled) {
+        if (isInPrivacyCurtain && state.preferences.screenshotProtectionEnabled && !state.isGhostMode) {
             AppPrivacyCurtain()
         }
     }
@@ -801,6 +990,98 @@ fun MintVaultApp(
             onToggleWidget = viewModel::toggleOverviewWidget,
             onResetToDefault = viewModel::clearOverviewWidgets,
             onDismiss = { showPickWidgetsSheet = false }
+        )
+    }
+
+    if (showPrivacyDashboardSheet) {
+        PrivacyDashboardSheet(
+            offlineOnlyMode = state.preferences.offlineOnlyMode,
+            privateNotificationsEnabled = state.preferences.privateNotificationsEnabled,
+            autoHideBalancesOnStartup = state.preferences.autoHideBalancesOnStartup,
+            autoStockUpdatesEnabled = state.preferences.autoStockUpdatesEnabled,
+            fxRatesPerUsd = state.preferences.fxRatesPerUsd,
+            authAuditLogs = state.authAuditLogs,
+            onToggleOfflineOnly = viewModel::setOfflineOnlyMode,
+            onTogglePrivateNotifications = viewModel::setPrivateNotificationsEnabled,
+            onToggleAutoHideStartup = viewModel::setAutoHideBalancesOnStartup,
+            onToggleAutoStockUpdates = viewModel::setAutoStockUpdatesEnabled,
+            onSaveManualFxRate = viewModel::updateManualFxRate,
+            onClearAuthLogs = viewModel::clearAuthAuditLogs,
+            onDismiss = { showPrivacyDashboardSheet = false }
+        )
+    }
+
+    if (showEncryptedBackupSheet) {
+        EncryptedBackupSheet(
+            lastBackupTimestampMillis = state.preferences.lastBackupTimestampMillis,
+            monthlyReminderEnabled = state.preferences.monthlyBackupReminderEnabled,
+            requiresPinReauth = state.preferences.appLockEnabled && state.hasPinConfigured,
+            onToggleReminder = viewModel::setMonthlyBackupReminderEnabled,
+            onRequestExport = { passphrase -> requestBackupExport(passphrase) },
+            onRequestImport = { passphrase, onError ->
+                pendingImportPassphrase = passphrase
+                pendingImportErrorCallback = onError
+                importBackupLauncher.launch(arrayOf("*/*"))
+            },
+            onDismiss = { showEncryptedBackupSheet = false }
+        )
+    }
+
+    state.pendingRestoreBackup?.let { backup ->
+        ConfirmRestoreBackupDialog(
+            backup = backup,
+            onConfirm = {
+                viewModel.confirmPendingRestore()
+                showEncryptedBackupSheet = false
+            },
+            onCancel = viewModel::cancelPendingRestore
+        )
+    }
+
+    if (showFinancialToolsSheet) {
+        FinancialToolsSheet(
+            displayCurrency = state.preferences.displayCurrency,
+            ratesPerUsd = state.preferences.fxRatesPerUsd,
+            currentInvestedUsd = state.totalPortfolioValueUsd + state.totalManualAssetsUsd,
+            monthlyIncomeUsd = state.totalMonthlyIncomeUsd,
+            monthlyExpensesUsd = state.totalMonthlySpentUsd,
+            savingsRatePercent = state.savingsRatePercent,
+            dividends = state.dividends,
+            manualAssets = state.manualAssets,
+            onSaveDividend = { symbol, amountDisplay, payDateMillis, isReceived, notes ->
+                viewModel.saveDividend(
+                    symbol = symbol,
+                    amountDisplay = amountDisplay,
+                    payDateMillis = payDateMillis,
+                    isReceived = isReceived,
+                    notes = notes
+                )
+            },
+            onToggleDividendReceived = viewModel::toggleDividendReceived,
+            onDeleteDividend = viewModel::deleteDividend,
+            onSaveManualAsset = { name, assetType, nativeVal, currencyCode, quantity, unitLabel, purchaseDisplay ->
+                viewModel.saveManualAsset(
+                    name = name,
+                    assetType = assetType,
+                    nativeValuation = nativeVal,
+                    currencyCode = currencyCode,
+                    quantity = quantity,
+                    unitLabel = unitLabel,
+                    purchasePriceDisplay = purchaseDisplay
+                )
+            },
+            onDeleteManualAsset = viewModel::deleteManualAsset,
+            onDismiss = { showFinancialToolsSheet = false }
+        )
+    }
+
+    manualPriceTarget?.let { target ->
+        ManualHoldingPriceSheet(
+            holding = target,
+            onSave = { priceNative, currencyCode ->
+                viewModel.updateManualHoldingPrice(target, priceNative, currencyCode)
+            },
+            onDismiss = { manualPriceTarget = null }
         )
     }
 }

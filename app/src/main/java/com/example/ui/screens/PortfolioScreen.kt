@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -57,6 +58,7 @@ fun PortfolioScreen(
     state: MainFinanceUiState,
     onAddHolding: () -> Unit,
     onEditHolding: (StockHoldingEntity) -> Unit,
+    onEditManualPrice: (StockHoldingEntity) -> Unit = {},
     onRefreshQuotes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -415,6 +417,31 @@ fun PortfolioScreen(
                                 style = NumericTextStyles.figureSmall,
                                 color = totalTint
                             )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (state.preferences.offlineOnlyMode) "Offline manual pricing" else "Tap card to edit shares",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = { onEditManualPrice(holding.entity) },
+                            modifier = Modifier.testTag("manual_price_${holding.entity.symbol}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Manual Price", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }

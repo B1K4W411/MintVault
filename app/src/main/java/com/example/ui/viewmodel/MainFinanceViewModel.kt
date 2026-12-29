@@ -2,12 +2,17 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.data.demo.GhostModeSeeder
+import com.example.data.local.AuthAuditLogEntity
 import com.example.data.local.BudgetCategoryEntity
+import com.example.data.local.DividendEntity
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.IncomeEntity
+import com.example.data.local.ManualAssetEntity
 import com.example.data.local.MintVaultDatabase
 import com.example.data.local.NetWorthSnapshotEntity
 import com.example.data.local.RecurringExpenseEntity
@@ -25,6 +30,9 @@ import com.example.data.repository.FinanceRepository
 import com.example.data.repository.PortfolioRepository
 import com.example.data.repository.TickerSearchResult
 import com.example.notifications.BudgetAlertNotifier
+import com.example.security.BackupDecryptResult
+import com.example.security.DecryptedBackup
+import com.example.security.EncryptedBackupManager
 import com.example.security.PinVerifyResult
 import com.example.security.SecurityPostureChecker
 import com.example.security.SecurityPostureReport
@@ -34,6 +42,9 @@ import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.AppThemePreset
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
+import com.example.util.FinancialCalculators
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -44,8 +55,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import kotlin.math.roundToInt
 
@@ -134,18 +147,42 @@ data class MainFinanceUiState(
     val canUseBiometrics: Boolean = false,
     val pinLockoutSecondsRemaining: Long = 0L,
     val pinErrorMessage: String? = null,
-    val securityPosture: SecurityPostureReport? = null
+    val securityPosture: SecurityPostureReport? = null,
+    val isGhostMode: Boolean = false,
+    val dividends: List<DividendEntity> = emptyList(),
+    val totalDividendsReceivedUsd: Double = 0.0,
+    val totalDividendsUpcomingUsd: Double = 0.0,
+    val manualAssets: List<ManualAssetEntity> = emptyList(),
+    val totalManualAssetsUsd: Double = 0.0,
+    val savingsRatePercent: Double = 0.0,
+    val authAuditLogs: List<AuthAuditLogEntity> = emptyList(),
+    val pendingRestoreBackup: DecryptedBackup? = null,
+    val isBackupReminderDue: Boolean = false
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MainFinanceViewModel(application: Application) : AndroidViewModel(application) {
 
+    @Volatile
+    private var offlineOnlyKillSwitch: Boolean = false
+
     private val database = MintVaultDatabase.getInstance(application)
+    private val ghostDatabase = MintVaultDatabase.getGhostInstance(application)
     private val prefsRepo = UserPreferencesRepository(application)
-    private val financeRepo = FinanceRepository(database)
-    private val yahooApi = YahooFinanceApi.create()
-    private val portfolioRepo = PortfolioRepository(database, yahooApi, prefsRepo, financeRepo)
+    private val realFinanceRepo = FinanceRepository(database)
+    private val ghostFinanceRepo = FinanceRepository(ghostDatabase)
+    private val yahooApi = YahooFinanceApi.create { offlineOnlyKillSwitch }
+    private val realPortfolioRepo = PortfolioRepository(database, yahooApi, prefsRepo, realFinanceRepo)
+    private val ghostPortfolioRepo = PortfolioRepository(ghostDatabase, yahooApi, prefsRepo, ghostFinanceRepo)
     private val alertNotifier = BudgetAlertNotifier(application)
     private val vaultManager = SecurityVaultManager(application)
+
+    private val isGhostModeFlow = MutableStateFlow(false)
+    private val pendingRestoreFlow = MutableStateFlow<DecryptedBackup?>(null)
+
+    private fun activeDb(): MintVaultDatabase = if (isGhostModeFlow.value) ghostDatabase else database
+    private fun activeFinanceRepo(): FinanceRepository = if (isGhostModeFlow.value) ghostFinanceRepo else realFinanceRepo
+    private fun activePortfolioRepo(): PortfolioRepository = if (isGhostModeFlow.value) ghostPortfolioRepo else realPortfolioRepo
 
     private val selectedRangeFlow = MutableStateFlow(NetWorthRange.THREE_MONTHS)
     private val isRefreshingFlow = MutableStateFlow(false)
@@ -169,35 +206,61 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     private var searchJob: Job? = null
 
-    private val rawDataFlow = combine(
-        prefsRepo.preferencesFlow,
-        financeRepo.categoriesFlow,
-        financeRepo.observeCurrentMonthExpenses(),
-        financeRepo.savingsGoalsFlow,
-        financeRepo.wealthAccountsFlow
-    ) { prefs, categories, expenses, goals, accounts ->
-        RawFinanceBundle(prefs, categories, expenses, goals, accounts)
+    private val rawDataFlow = isGhostModeFlow.flatMapLatest { ghost ->
+        val repo = if (ghost) ghostFinanceRepo else realFinanceRepo
+        combine(
+            prefsRepo.preferencesFlow,
+            repo.categoriesFlow,
+            repo.observeCurrentMonthExpenses(),
+            repo.savingsGoalsFlow,
+            repo.wealthAccountsFlow
+        ) { prefs, categories, expenses, goals, accounts ->
+            offlineOnlyKillSwitch = prefs.offlineOnlyMode
+            RawFinanceBundle(prefs, categories, expenses, goals, accounts)
+        }
     }
 
-    private val portfolioAndHistoryFlow = combine(
-        financeRepo.stockHoldingsFlow,
-        financeRepo.netWorthSnapshotsFlow,
-        financeRepo.recurringExpensesFlow,
-        financeRepo.observeCurrentMonthIncomes(),
-        selectedRangeFlow,
-        isRefreshingFlow,
-        quoteStatusFlow
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        PortfolioAndHistoryBundle(
-            holdings = values[0] as List<StockHoldingEntity>,
-            snapshots = values[1] as List<NetWorthSnapshotEntity>,
-            recurringExpenses = values[2] as List<RecurringExpenseEntity>,
-            incomes = values[3] as List<IncomeEntity>,
-            range = values[4] as NetWorthRange,
-            isRefreshing = values[5] as Boolean,
-            quoteStatusMessage = values[6] as String?
-        )
+    private val portfolioAndHistoryFlow = isGhostModeFlow.flatMapLatest { ghost ->
+        val repo = if (ghost) ghostFinanceRepo else realFinanceRepo
+        combine(
+            repo.stockHoldingsFlow,
+            repo.netWorthSnapshotsFlow,
+            repo.recurringExpensesFlow,
+            repo.observeCurrentMonthIncomes(),
+            selectedRangeFlow,
+            isRefreshingFlow,
+            quoteStatusFlow
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            PortfolioAndHistoryBundle(
+                holdings = values[0] as List<StockHoldingEntity>,
+                snapshots = values[1] as List<NetWorthSnapshotEntity>,
+                recurringExpenses = values[2] as List<RecurringExpenseEntity>,
+                incomes = values[3] as List<IncomeEntity>,
+                range = values[4] as NetWorthRange,
+                isRefreshing = values[5] as Boolean,
+                quoteStatusMessage = values[6] as String?
+            )
+        }
+    }
+
+    private val extraAssetsFlow = isGhostModeFlow.flatMapLatest { ghost ->
+        val repo = if (ghost) ghostFinanceRepo else realFinanceRepo
+        combine(
+            repo.dividendsFlow,
+            repo.manualAssetsFlow,
+            realFinanceRepo.authAuditLogsFlow,
+            pendingRestoreFlow,
+            isGhostModeFlow
+        ) { dividends, manualAssets, auditLogs, pendingRestore, inGhost ->
+            ExtraAssetsBundle(
+                dividends = dividends,
+                manualAssets = manualAssets,
+                authAuditLogs = auditLogs,
+                pendingRestore = pendingRestore,
+                isGhostMode = inGhost
+            )
+        }
     }
 
     private val securityStateFlow = combine(
@@ -217,9 +280,10 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     val uiState: StateFlow<MainFinanceUiState> = combine(
         rawDataFlow,
         portfolioAndHistoryFlow,
-        securityStateFlow
-    ) { raw, portfolio, security ->
-        buildUiState(raw, portfolio, security)
+        securityStateFlow,
+        extraAssetsFlow
+    ) { raw, portfolio, security, extra ->
+        buildUiState(raw, portfolio, security, extra)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -232,9 +296,18 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     )
 
     init {
-        processDueRecurringCosts()
-        refreshPortfolioQuotes(silentIfEmpty = true)
-        refreshSecurityPosture()
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            offlineOnlyKillSwitch = prefs.offlineOnlyMode
+            if (prefs.autoHideBalancesOnStartup && !prefs.privacyMaskEnabled) {
+                prefsRepo.setPrivacyMaskEnabled(true)
+            }
+            processDueRecurringCosts()
+            if (prefs.autoStockUpdatesEnabled && !prefs.offlineOnlyMode) {
+                refreshPortfolioQuotes(silentIfEmpty = true)
+            }
+            refreshSecurityPosture()
+        }
         if (vaultManager.remainingLockoutSeconds() > 0L) {
             startLockoutCountdown()
         }
@@ -243,7 +316,8 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     private fun buildUiState(
         raw: RawFinanceBundle,
         portfolio: PortfolioAndHistoryBundle,
-        security: SecurityUiBundle
+        security: SecurityUiBundle,
+        extra: ExtraAssetsBundle
     ): MainFinanceUiState {
         val rates = raw.prefs.fxRatesPerUsd
         val spentByCategory = raw.expenses.groupBy { it.categoryId }
@@ -362,12 +436,20 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         val savingsTotalUsd = raw.goals
             .filter { !it.isDebtPayoff }
             .sumOf { it.currentAmountUsd }
-        val netWorthUsd = cashAssetsUsd + savingsTotalUsd + totalPortfolioUsd - liabilitiesUsd
+        val manualAssetsTotalUsd = extra.manualAssets.sumOf { it.effectiveValuationUsd(rates) }
+        val netWorthUsd = cashAssetsUsd + manualAssetsTotalUsd + savingsTotalUsd + totalPortfolioUsd - liabilitiesUsd
+
+        val dividendsReceivedUsd = extra.dividends.filter { it.isReceived }.sumOf { it.amountUsd }
+        val dividendsUpcomingUsd = extra.dividends.filter { !it.isReceived }.sumOf { it.amountUsd }
+        val savingsRatePct = FinancialCalculators.savingsRatePercent(totalIncomeUsd, totalSpentUsd)
+        val reminderDue = raw.prefs.monthlyBackupReminderEnabled && !extra.isGhostMode &&
+            (raw.prefs.lastBackupTimestampMillis == 0L ||
+                (System.currentTimeMillis() - raw.prefs.lastBackupTimestampMillis) > 30L * 86_400_000L)
 
         val filteredSnapshots = filterSnapshotsByRange(portfolio.snapshots, portfolio.range)
 
         val hasPin = vaultManager.hasPinConfigured()
-        val lockRequired = raw.prefs.appLockEnabled && hasPin
+        val lockRequired = raw.prefs.appLockEnabled && hasPin && !extra.isGhostMode
         val isLocked = lockRequired && !security.isSessionUnlocked
 
         return MainFinanceUiState(
@@ -403,7 +485,17 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
             canUseBiometrics = vaultManager.isBiometricOrCredentialAvailable(),
             pinLockoutSecondsRemaining = security.pinLockoutSecondsRemaining,
             pinErrorMessage = security.pinErrorMessage,
-            securityPosture = security.securityPosture
+            securityPosture = security.securityPosture,
+            isGhostMode = extra.isGhostMode,
+            dividends = extra.dividends,
+            totalDividendsReceivedUsd = dividendsReceivedUsd,
+            totalDividendsUpcomingUsd = dividendsUpcomingUsd,
+            manualAssets = extra.manualAssets,
+            totalManualAssetsUsd = manualAssetsTotalUsd,
+            savingsRatePercent = savingsRatePct,
+            authAuditLogs = extra.authAuditLogs,
+            pendingRestoreBackup = extra.pendingRestore,
+            isBackupReminderDue = reminderDue
         )
     }
 
@@ -432,7 +524,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val prefs = uiState.value.preferences
             val limitUsd = CurrencyUtils.toUsd(monthlyLimitDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
-            financeRepo.upsertBudgetCategory(
+            activeFinanceRepo().upsertBudgetCategory(
                 BudgetCategoryEntity(
                     id = existingId,
                     name = name.trim(),
@@ -448,7 +540,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteBudgetCategory(categoryId: Long) {
         viewModelScope.launch {
-            financeRepo.deleteBudgetCategory(categoryId)
+            activeFinanceRepo().deleteBudgetCategory(categoryId)
             _uiMessages.tryEmit("Category removed")
         }
     }
@@ -462,7 +554,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val prefs = prefsRepo.preferencesFlow.first()
             val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
-            val result = financeRepo.addExpense(
+            val result = activeFinanceRepo().addExpense(
                 ExpenseEntity(
                     categoryId = categoryId,
                     amountUsd = amountUsd,
@@ -477,7 +569,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     fun processDueRecurringCosts() {
         viewModelScope.launch {
             val prefs = prefsRepo.preferencesFlow.first()
-            val inserted = financeRepo.processDueRecurringExpenses()
+            val inserted = activeFinanceRepo().processDueRecurringExpenses()
             if (inserted.isNotEmpty()) {
                 inserted.forEach { result ->
                     handleExpenseInserted(result, prefs, emitSnackbar = false)
@@ -517,7 +609,8 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
                 amountFormatted = amountFormatted,
                 remainingFormatted = remainingFormatted,
                 isRecurring = result.isRecurring,
-                language = prefs.language
+                language = prefs.language,
+                privateMode = prefs.privateNotificationsEnabled
             )
         }
 
@@ -542,7 +635,8 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
                         thresholdPercent = category.alertThresholdPercent,
                         spentFormatted = spentFormatted,
                         limitFormatted = limitFormatted,
-                        language = prefs.language
+                        language = prefs.language,
+                        privateMode = prefs.privateNotificationsEnabled
                     )
                 }
                 if (emitSnackbar) {
@@ -564,7 +658,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteExpense(expenseId: Long) {
         viewModelScope.launch {
-            financeRepo.deleteExpense(expenseId)
+            activeFinanceRepo().deleteExpense(expenseId)
         }
     }
 
@@ -577,7 +671,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val prefs = prefsRepo.preferencesFlow.first()
             val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
-            financeRepo.upsertIncome(
+            activeFinanceRepo().upsertIncome(
                 IncomeEntity(
                     id = existingId,
                     sourceName = sourceName.trim(),
@@ -593,7 +687,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteIncome(incomeId: Long) {
         viewModelScope.launch {
-            financeRepo.deleteIncome(incomeId)
+            activeFinanceRepo().deleteIncome(incomeId)
         }
     }
 
@@ -609,7 +703,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val prefs = prefsRepo.preferencesFlow.first()
             val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
-            financeRepo.upsertRecurringExpense(
+            activeFinanceRepo().upsertRecurringExpense(
                 RecurringExpenseEntity(
                     id = existingId,
                     categoryId = categoryId,
@@ -621,7 +715,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
                 )
             )
             // Immediately process if start/nextDueDate is today or in the past
-            val inserted = financeRepo.processDueRecurringExpenses()
+            val inserted = activeFinanceRepo().processDueRecurringExpenses()
             inserted.forEach { handleExpenseInserted(it, prefs, emitSnackbar = false) }
             val msg = if (inserted.isNotEmpty()) {
                 "Recurring cost saved & logged today"
@@ -634,10 +728,10 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun toggleRecurringExpenseActive(item: RecurringExpenseEntity, active: Boolean) {
         viewModelScope.launch {
-            financeRepo.setRecurringExpenseActive(item, active)
+            activeFinanceRepo().setRecurringExpenseActive(item, active)
             if (active) {
                 val prefs = prefsRepo.preferencesFlow.first()
-                val inserted = financeRepo.processDueRecurringExpenses()
+                val inserted = activeFinanceRepo().processDueRecurringExpenses()
                 inserted.forEach { handleExpenseInserted(it, prefs, emitSnackbar = false) }
             }
         }
@@ -645,7 +739,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteRecurringExpense(id: Long) {
         viewModelScope.launch {
-            financeRepo.deleteRecurringExpense(id)
+            activeFinanceRepo().deleteRecurringExpense(id)
             _uiMessages.tryEmit("Recurring cost removed")
         }
     }
@@ -667,7 +761,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
             val targetUsd = CurrencyUtils.toUsd(targetAmountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
             val currentUsd = CurrencyUtils.toUsd(currentAmountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
             val paymentUsd = CurrencyUtils.toUsd(paymentAmountDisplay.coerceAtLeast(0.0), prefs.displayCurrency, prefs.fxRatesPerUsd)
-            financeRepo.upsertSavingsGoal(
+            activeFinanceRepo().upsertSavingsGoal(
                 SavingsGoalEntity(
                     id = existingId,
                     title = title.trim(),
@@ -690,7 +784,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val prefs = uiState.value.preferences
             val deltaUsd = CurrencyUtils.toUsd(deltaDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
-            val updated = financeRepo.adjustSavingsGoal(goal, deltaUsd, prefs.fxRatesPerUsd)
+            val updated = activeFinanceRepo().adjustSavingsGoal(goal, deltaUsd, prefs.fxRatesPerUsd)
             if (updated.currentAmountUsd >= updated.targetAmountUsd && goal.currentAmountUsd < goal.targetAmountUsd) {
                 _uiMessages.tryEmit("Goal reached: ${updated.title}!")
             } else {
@@ -701,7 +795,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteSavingsGoal(goalId: Long) {
         viewModelScope.launch {
-            financeRepo.deleteSavingsGoal(goalId, uiState.value.preferences.fxRatesPerUsd)
+            activeFinanceRepo().deleteSavingsGoal(goalId, uiState.value.preferences.fxRatesPerUsd)
         }
     }
 
@@ -733,7 +827,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
             val paymentUsd = CurrencyUtils.nativeToUsd(safePayment, normalizedCode, prefs.fxRatesPerUsd)
             val prefix = localizedCtx(prefs.language).getString(R.string.payoff_goal_prefix)
 
-            financeRepo.upsertWealthAccount(
+            activeFinanceRepo().upsertWealthAccount(
                 WealthAccountEntity(
                     id = existingId,
                     name = name.trim(),
@@ -773,7 +867,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
             val cleanPayment = paymentInDebtCurrency.coerceAtLeast(0.0)
             if (cleanPayment <= 0.0) return@launch
 
-            val expenseResult = financeRepo.recordDebtPayment(
+            val expenseResult = activeFinanceRepo().recordDebtPayment(
                 debt = debt,
                 paymentInDebtCurrency = cleanPayment,
                 logAsExpenseCategoryId = logAsExpenseCategoryId,
@@ -791,7 +885,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteWealthAccount(accountId: Long) {
         viewModelScope.launch {
-            financeRepo.deleteWealthAccount(accountId, uiState.value.preferences.fxRatesPerUsd)
+            activeFinanceRepo().deleteWealthAccount(accountId, uiState.value.preferences.fxRatesPerUsd)
         }
     }
 
@@ -805,7 +899,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         searchJob = viewModelScope.launch {
             _isSearchingTickers.value = true
             delay(320)
-            portfolioRepo.searchTickers(query)
+            activePortfolioRepo().searchTickers(query)
                 .onSuccess { _searchResults.value = it }
                 .onFailure { _searchResults.value = emptyList() }
             _isSearchingTickers.value = false
@@ -826,7 +920,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     ) {
         viewModelScope.launch {
             isRefreshingFlow.value = true
-            portfolioRepo.addOrUpdateHolding(
+            activePortfolioRepo().addOrUpdateHolding(
                 symbol = symbol,
                 shares = shares,
                 averageCostBasisNative = averageCostBasisNative,
@@ -843,7 +937,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun deleteHolding(holdingId: Long) {
         viewModelScope.launch {
-            portfolioRepo.deleteHolding(holdingId)
+            activePortfolioRepo().deleteHolding(holdingId)
             _uiMessages.tryEmit("Holding removed")
         }
     }
@@ -852,7 +946,7 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         if (isRefreshingFlow.value) return
         viewModelScope.launch {
             isRefreshingFlow.value = true
-            portfolioRepo.refreshAllQuotesAndFx()
+            activePortfolioRepo().refreshAllQuotesAndFx()
                 .onSuccess { count ->
                     quoteStatusFlow.value = null
                     if (!silentIfEmpty && count > 0) {
@@ -873,7 +967,10 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     fun setDisplayCurrency(currency: SupportedCurrency) {
         viewModelScope.launch {
             prefsRepo.setDisplayCurrency(currency)
-            refreshPortfolioQuotes(silentIfEmpty = true)
+            val prefs = prefsRepo.preferencesFlow.first()
+            if (prefs.autoStockUpdatesEnabled && !prefs.offlineOnlyMode) {
+                refreshPortfolioQuotes(silentIfEmpty = true)
+            }
         }
     }
 
@@ -998,9 +1095,21 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
             }
             is PinVerifyResult.Invalid -> {
                 pinErrorFlow.value = locCtx.getString(R.string.incorrect_pin_attempts_left, result.attemptsRemainingBeforeLockout)
+                viewModelScope.launch {
+                    realFinanceRepo.logAuthEvent(
+                        AuthAuditLogEntity.EVENT_FAILED_PIN,
+                        "${result.attemptsRemainingBeforeLockout} attempts left before cooldown"
+                    )
+                }
             }
             is PinVerifyResult.LockedOut -> {
                 pinErrorFlow.value = locCtx.getString(R.string.pin_locked_out_seconds, result.secondsRemaining)
+                viewModelScope.launch {
+                    realFinanceRepo.logAuthEvent(
+                        AuthAuditLogEntity.EVENT_LOCKOUT,
+                        "Cooldown triggered (${result.secondsRemaining}s)"
+                    )
+                }
                 startLockoutCountdown()
             }
         }
@@ -1073,8 +1182,255 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
 
     fun clearAllData() {
         viewModelScope.launch {
-            financeRepo.clearAllLocalData()
-            _uiMessages.tryEmit("All local financial data cleared")
+            activeFinanceRepo().clearAllLocalData()
+            _uiMessages.tryEmit(
+                if (isGhostModeFlow.value) "Ghost Mode demo data cleared"
+                else "All local financial data cleared"
+            )
+        }
+    }
+
+    // --- Privacy & Offline Mode Controls ---
+    fun setOfflineOnlyMode(enabled: Boolean) {
+        offlineOnlyKillSwitch = enabled
+        viewModelScope.launch {
+            prefsRepo.setOfflineOnlyMode(enabled)
+            if (enabled) {
+                quoteStatusFlow.value = "Offline Only Mode active"
+                _uiMessages.tryEmit("Offline Only Mode enabled — external requests blocked")
+            } else {
+                quoteStatusFlow.value = null
+                _uiMessages.tryEmit("Offline Only Mode disabled")
+            }
+        }
+    }
+
+    fun setPrivateNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setPrivateNotificationsEnabled(enabled)
+        }
+    }
+
+    fun setAutoHideBalancesOnStartup(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setAutoHideBalancesOnStartup(enabled)
+        }
+    }
+
+    fun setAutoStockUpdatesEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setAutoStockUpdatesEnabled(enabled)
+        }
+    }
+
+    fun setMonthlyBackupReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setMonthlyBackupReminderEnabled(enabled)
+        }
+    }
+
+    fun updateManualFxRate(currencyCode: String, ratePerUsd: Double) {
+        if (ratePerUsd <= 0.0 || currencyCode == "USD") return
+        viewModelScope.launch {
+            val prefs = prefsRepo.preferencesFlow.first()
+            val updated = prefs.fxRatesPerUsd.toMutableMap()
+            updated[currencyCode] = ratePerUsd
+            updated["USD"] = 1.0
+            prefsRepo.updateFxRates(updated)
+            activeFinanceRepo().recomputeTodaySnapshot(updated)
+            _uiMessages.tryEmit("Updated $currencyCode rate manually")
+        }
+    }
+
+    fun updateManualHoldingPrice(holding: StockHoldingEntity, manualPriceNative: Double, currencyCode: String) {
+        viewModelScope.launch {
+            activePortfolioRepo().updateManualHoldingPrice(holding, manualPriceNative, currencyCode)
+            _uiMessages.tryEmit("${holding.symbol} price updated manually")
+        }
+    }
+
+    fun clearAuthAuditLogs() {
+        viewModelScope.launch {
+            realFinanceRepo.clearAuthAuditLogs()
+            _uiMessages.tryEmit("Authentication history cleared")
+        }
+    }
+
+    // --- Ghost Mode / Demo Mode (Physically Isolated Database) ---
+    fun enterGhostMode() {
+        viewModelScope.launch {
+            GhostModeSeeder.ensureSeeded(ghostDatabase)
+            isGhostModeFlow.value = true
+            _uiMessages.tryEmit("Ghost Mode active — fictional demo data only")
+        }
+    }
+
+    fun exitGhostMode() {
+        val prefs = uiState.value.preferences
+        isGhostModeFlow.value = false
+        if (prefs.appLockEnabled && vaultManager.hasPinConfigured()) {
+            pinErrorFlow.value = null
+            isSessionUnlockedFlow.value = false
+        }
+        _uiMessages.tryEmit("Exited Ghost Mode — returned to your vault")
+    }
+
+    fun resetGhostModeData() {
+        viewModelScope.launch {
+            GhostModeSeeder.resetAndSeed(ghostDatabase)
+            _uiMessages.tryEmit("Ghost Mode sample data reset")
+        }
+    }
+
+    // --- Encrypted Local .mintvault Backup & Restore ---
+    fun exportEncryptedBackup(uri: Uri, passphrase: String) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = EncryptedBackupManager.exportEncryptedBytes(database, passphrase.toCharArray())
+                    getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(bytes)
+                        out.flush()
+                    } ?: throw IllegalStateException("Could not open destination file")
+                }
+            }
+            result.onSuccess {
+                prefsRepo.setLastBackupTimestampMillis(System.currentTimeMillis())
+                realFinanceRepo.logAuthEvent(AuthAuditLogEntity.EVENT_EXPORT_AUTH_SUCCESS, "Encrypted .mintvault backup exported")
+                _uiMessages.tryEmit("Encrypted .mintvault backup saved")
+            }.onFailure { err ->
+                _uiMessages.tryEmit("Backup failed: ${err.message ?: "Unknown error"}")
+            }
+        }
+    }
+
+    fun prepareEncryptedRestore(uri: Uri, passphrase: String, onResultMessage: (String) -> Unit) {
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalStateException("Could not read selected backup file")
+                    EncryptedBackupManager.inspectAndDecrypt(bytes, passphrase.toCharArray())
+                }.getOrElse { BackupDecryptResult.Error(it.message ?: "Read error") }
+            }
+            when (outcome) {
+                is BackupDecryptResult.Success -> {
+                    pendingRestoreFlow.value = outcome.backup
+                }
+                BackupDecryptResult.InvalidFormat -> onResultMessage("Invalid .mintvault backup file format.")
+                BackupDecryptResult.UnsupportedVersion -> onResultMessage("This backup version is not supported.")
+                BackupDecryptResult.WrongPassphraseOrCorrupted -> onResultMessage("Wrong passphrase or backup file is corrupted.")
+                is BackupDecryptResult.Error -> onResultMessage(outcome.message)
+            }
+        }
+    }
+
+    fun confirmPendingRestore() {
+        val backup = pendingRestoreFlow.value ?: return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    EncryptedBackupManager.restoreIntoDatabase(database, backup)
+                }
+            }
+            pendingRestoreFlow.value = null
+            result.onSuccess {
+                isGhostModeFlow.value = false
+                prefsRepo.setLastBackupTimestampMillis(System.currentTimeMillis())
+                _uiMessages.tryEmit("Restored ${backup.summary.totalRecords} encrypted records")
+            }.onFailure { err ->
+                _uiMessages.tryEmit("Restore failed: ${err.message ?: "Unknown error"}")
+            }
+        }
+    }
+
+    fun cancelPendingRestore() {
+        pendingRestoreFlow.value = null
+    }
+
+    // --- Dividends ---
+    fun saveDividend(
+        existingId: Long = 0L,
+        symbol: String,
+        amountDisplay: Double,
+        payDateMillis: Long,
+        isReceived: Boolean,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            val prefs = uiState.value.preferences
+            val amountUsd = CurrencyUtils.toUsd(amountDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            activeFinanceRepo().upsertDividend(
+                DividendEntity(
+                    id = existingId,
+                    symbol = symbol.trim().uppercase(),
+                    amountUsd = amountUsd.coerceAtLeast(0.0),
+                    payDateMillis = payDateMillis,
+                    isReceived = isReceived,
+                    notes = notes.trim()
+                )
+            )
+            _uiMessages.tryEmit(if (existingId == 0L) "Dividend added" else "Dividend updated")
+        }
+    }
+
+    fun toggleDividendReceived(dividend: DividendEntity, received: Boolean) {
+        viewModelScope.launch {
+            activeFinanceRepo().toggleDividendReceived(dividend, received)
+        }
+    }
+
+    fun deleteDividend(id: Long) {
+        viewModelScope.launch {
+            activeFinanceRepo().deleteDividend(id)
+        }
+    }
+
+    // --- Real Estate, Gold, Silver & Physical Assets ---
+    fun saveManualAsset(
+        existingId: Long = 0L,
+        name: String,
+        assetType: String,
+        nativeValuation: Double,
+        currencyCode: String,
+        quantity: Double,
+        unitLabel: String,
+        purchasePriceDisplay: Double
+    ) {
+        viewModelScope.launch {
+            val prefs = uiState.value.preferences
+            val purchaseUsd = CurrencyUtils.toUsd(purchasePriceDisplay, prefs.displayCurrency, prefs.fxRatesPerUsd)
+            activeFinanceRepo().upsertManualAsset(
+                ManualAssetEntity(
+                    id = existingId,
+                    name = name.trim(),
+                    assetType = assetType,
+                    valuationUsd = 0.0,
+                    nativeValuation = nativeValuation.coerceAtLeast(0.0),
+                    currencyCode = currencyCode,
+                    quantity = quantity.coerceAtLeast(0.0),
+                    unitLabel = unitLabel.trim(),
+                    purchasePriceUsd = purchaseUsd.coerceAtLeast(0.0)
+                ),
+                ratesPerUsd = prefs.fxRatesPerUsd
+            )
+            _uiMessages.tryEmit(if (existingId == 0L) "Asset added to Net Worth" else "Asset valuation updated")
+        }
+    }
+
+    fun deleteManualAsset(id: Long) {
+        viewModelScope.launch {
+            activeFinanceRepo().deleteManualAsset(id, uiState.value.preferences.fxRatesPerUsd)
+            _uiMessages.tryEmit("Asset removed")
+        }
+    }
+
+    // --- Section 11 Easter Egg ---
+    fun unlockDarkSideEasterEgg() {
+        viewModelScope.launch {
+            prefsRepo.setDarkSideUnlocked(true)
+            prefsRepo.setThemeMode(AppThemeMode.AMOLED)
+            _uiMessages.tryEmit("Welcome to the Dark Side. Locally stored cookies only.")
         }
     }
 
@@ -1094,6 +1450,14 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         val range: NetWorthRange,
         val isRefreshing: Boolean,
         val quoteStatusMessage: String?
+    )
+
+    private data class ExtraAssetsBundle(
+        val dividends: List<DividendEntity>,
+        val manualAssets: List<ManualAssetEntity>,
+        val authAuditLogs: List<AuthAuditLogEntity>,
+        val pendingRestore: DecryptedBackup?,
+        val isGhostMode: Boolean
     )
 
     private data class SecurityUiBundle(

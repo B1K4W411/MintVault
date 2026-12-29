@@ -67,22 +67,29 @@ class BudgetAlertNotifier(private val context: Context) {
         amountFormatted: String,
         remainingFormatted: String?,
         isRecurring: Boolean,
-        language: AppLanguage = AppLanguage.SYSTEM
+        language: AppLanguage = AppLanguage.SYSTEM,
+        privateMode: Boolean = false
     ) {
         if (!hasPermission()) return
         val locCtx = language.createLocalizedContext(context)
         ensureChannels(locCtx)
 
-        val label = merchantOrNote.ifBlank { categoryName }
-        val title = if (isRecurring) {
+        val title = if (privateMode) {
+            locCtx.getString(R.string.notif_private_title)
+        } else if (isRecurring) {
             locCtx.getString(R.string.notif_recurring_logged, amountFormatted)
         } else {
             locCtx.getString(R.string.notif_expense_added, amountFormatted)
         }
-        val body = buildString {
-            append("$label · $categoryName")
-            if (remainingFormatted != null) {
-                append(" (${locCtx.getString(R.string.amount_left, remainingFormatted)})")
+        val body = if (privateMode) {
+            locCtx.getString(R.string.notif_private_activity_body)
+        } else {
+            val label = merchantOrNote.ifBlank { categoryName }
+            buildString {
+                append("$label · $categoryName")
+                if (remainingFormatted != null) {
+                    append(" (${locCtx.getString(R.string.amount_left, remainingFormatted)})")
+                }
             }
         }
 
@@ -100,6 +107,7 @@ class BudgetAlertNotifier(private val context: Context) {
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setContentTitle(title)
             .setContentText(body)
+            .setVisibility(if (privateMode) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
@@ -122,19 +130,26 @@ class BudgetAlertNotifier(private val context: Context) {
         thresholdPercent: Int,
         spentFormatted: String,
         limitFormatted: String,
-        language: AppLanguage = AppLanguage.SYSTEM
+        language: AppLanguage = AppLanguage.SYSTEM,
+        privateMode: Boolean = false
     ) {
         if (!hasPermission()) return
         val locCtx = language.createLocalizedContext(context)
         ensureChannels(locCtx)
 
         val isOverLimit = percentUsed >= 100
-        val title = if (isOverLimit) {
+        val title = if (privateMode) {
+            locCtx.getString(R.string.notif_private_title)
+        } else if (isOverLimit) {
             locCtx.getString(R.string.notif_budget_exceeded, categoryName, percentUsed)
         } else {
             locCtx.getString(R.string.notif_budget_threshold, categoryName, percentUsed, thresholdPercent)
         }
-        val body = locCtx.getString(R.string.notif_spent_of_limit, spentFormatted, limitFormatted)
+        val body = if (privateMode) {
+            locCtx.getString(R.string.notif_private_budget_body)
+        } else {
+            locCtx.getString(R.string.notif_spent_of_limit, spentFormatted, limitFormatted)
+        }
 
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -150,6 +165,7 @@ class BudgetAlertNotifier(private val context: Context) {
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
             .setContentTitle(title)
             .setContentText(body)
+            .setVisibility(if (privateMode) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

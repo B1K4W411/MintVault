@@ -395,4 +395,7 @@
     <string name="accent_teal">Ottanio</string>
     <string name="accent_coral">Corallo</string>
     <string name="accent_indigo">Indaco</string>
+    <string name="notif_private_title">MintVault Update</string>
+    <string name="notif_private_activity_body">New activity recorded privately.</string>
+    <string name="notif_private_budget_body">A budget category needs attention.</string>
 </resources>

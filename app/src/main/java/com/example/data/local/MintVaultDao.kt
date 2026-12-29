@@ -171,9 +171,70 @@ interface NetWorthSnapshotDao {
     @Query("SELECT * FROM net_worth_snapshots ORDER BY timestampMillis ASC")
     fun observeAll(): Flow<List<NetWorthSnapshotEntity>>
 
+    @Query("SELECT * FROM net_worth_snapshots ORDER BY timestampMillis ASC")
+    suspend fun getAllOnce(): List<NetWorthSnapshotEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(snapshot: NetWorthSnapshotEntity)
 
     @Query("DELETE FROM net_worth_snapshots")
     suspend fun deleteAll()
 }
+
+@Dao
+interface DividendDao {
+    @Query("SELECT * FROM dividends ORDER BY payDateMillis ASC")
+    fun observeAll(): Flow<List<DividendEntity>>
+
+    @Query("SELECT * FROM dividends ORDER BY payDateMillis ASC")
+    suspend fun getAllOnce(): List<DividendEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(dividend: DividendEntity): Long
+
+    @Update
+    suspend fun update(dividend: DividendEntity)
+
+    @Query("DELETE FROM dividends WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM dividends")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface ManualAssetDao {
+    @Query("SELECT * FROM manual_assets ORDER BY assetType ASC, name ASC")
+    fun observeAll(): Flow<List<ManualAssetEntity>>
+
+    @Query("SELECT * FROM manual_assets")
+    suspend fun getAllOnce(): List<ManualAssetEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(asset: ManualAssetEntity): Long
+
+    @Update
+    suspend fun update(asset: ManualAssetEntity)
+
+    @Query("DELETE FROM manual_assets WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM manual_assets")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface AuthAuditLogDao {
+    @Query("SELECT * FROM auth_audit_logs ORDER BY timestampMillis DESC LIMIT 100")
+    fun observeRecent(): Flow<List<AuthAuditLogEntity>>
+
+    @Query("SELECT * FROM auth_audit_logs ORDER BY timestampMillis DESC")
+    suspend fun getAllOnce(): List<AuthAuditLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(log: AuthAuditLogEntity): Long
+
+    @Query("DELETE FROM auth_audit_logs")
+    suspend fun deleteAll()
+}
+

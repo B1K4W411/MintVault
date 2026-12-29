@@ -121,7 +121,14 @@ data class UserPreferences(
     val appLockEnabled: Boolean = false,
     val biometricUnlockEnabled: Boolean = true,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.IMMEDIATE,
-    val privacyMaskEnabled: Boolean = false
+    val privacyMaskEnabled: Boolean = false,
+    val offlineOnlyMode: Boolean = false,
+    val privateNotificationsEnabled: Boolean = false,
+    val autoHideBalancesOnStartup: Boolean = false,
+    val autoStockUpdatesEnabled: Boolean = true,
+    val monthlyBackupReminderEnabled: Boolean = false,
+    val lastBackupTimestampMillis: Long = 0L,
+    val darkSideUnlocked: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -141,6 +148,13 @@ class UserPreferencesRepository(private val context: Context) {
         val BIOMETRIC_UNLOCK_ENABLED = booleanPreferencesKey("biometric_unlock_enabled")
         val AUTO_LOCK_SECONDS = androidx.datastore.preferences.core.intPreferencesKey("auto_lock_seconds")
         val PRIVACY_MASK_ENABLED = booleanPreferencesKey("privacy_mask_enabled")
+        val OFFLINE_ONLY_MODE = booleanPreferencesKey("offline_only_mode")
+        val PRIVATE_NOTIFICATIONS_ENABLED = booleanPreferencesKey("private_notifications_enabled")
+        val AUTO_HIDE_ON_STARTUP = booleanPreferencesKey("auto_hide_on_startup")
+        val AUTO_STOCK_UPDATES_ENABLED = booleanPreferencesKey("auto_stock_updates_enabled")
+        val MONTHLY_BACKUP_REMINDER = booleanPreferencesKey("monthly_backup_reminder")
+        val LAST_BACKUP_TIMESTAMP = androidx.datastore.preferences.core.longPreferencesKey("last_backup_timestamp")
+        val DARK_SIDE_UNLOCKED = booleanPreferencesKey("dark_side_unlocked")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -158,6 +172,13 @@ class UserPreferencesRepository(private val context: Context) {
         val biometricUnlock = prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] ?: true
         val autoLock = AutoLockTimeout.fromSeconds(prefs[Keys.AUTO_LOCK_SECONDS])
         val privacyMask = prefs[Keys.PRIVACY_MASK_ENABLED] ?: false
+        val offlineOnly = prefs[Keys.OFFLINE_ONLY_MODE] ?: false
+        val privateNotifications = prefs[Keys.PRIVATE_NOTIFICATIONS_ENABLED] ?: false
+        val autoHideStartup = prefs[Keys.AUTO_HIDE_ON_STARTUP] ?: false
+        val autoStockUpdates = prefs[Keys.AUTO_STOCK_UPDATES_ENABLED] ?: true
+        val backupReminder = prefs[Keys.MONTHLY_BACKUP_REMINDER] ?: false
+        val lastBackupMs = prefs[Keys.LAST_BACKUP_TIMESTAMP] ?: 0L
+        val darkSide = prefs[Keys.DARK_SIDE_UNLOCKED] ?: false
         UserPreferences(
             displayCurrency = currency,
             language = language,
@@ -172,7 +193,14 @@ class UserPreferencesRepository(private val context: Context) {
             appLockEnabled = appLock,
             biometricUnlockEnabled = biometricUnlock,
             autoLockTimeout = autoLock,
-            privacyMaskEnabled = privacyMask
+            privacyMaskEnabled = privacyMask,
+            offlineOnlyMode = offlineOnly,
+            privateNotificationsEnabled = privateNotifications,
+            autoHideBalancesOnStartup = autoHideStartup,
+            autoStockUpdatesEnabled = autoStockUpdates,
+            monthlyBackupReminderEnabled = backupReminder,
+            lastBackupTimestampMillis = lastBackupMs,
+            darkSideUnlocked = darkSide
         )
     }
 
@@ -247,6 +275,48 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setPrivacyMaskEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PRIVACY_MASK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setOfflineOnlyMode(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.OFFLINE_ONLY_MODE] = enabled
+        }
+    }
+
+    suspend fun setPrivateNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PRIVATE_NOTIFICATIONS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAutoHideBalancesOnStartup(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AUTO_HIDE_ON_STARTUP] = enabled
+        }
+    }
+
+    suspend fun setAutoStockUpdatesEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.AUTO_STOCK_UPDATES_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setMonthlyBackupReminderEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.MONTHLY_BACKUP_REMINDER] = enabled
+        }
+    }
+
+    suspend fun setLastBackupTimestampMillis(timestampMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_BACKUP_TIMESTAMP] = timestampMillis
+        }
+    }
+
+    suspend fun setDarkSideUnlocked(unlocked: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.DARK_SIDE_UNLOCKED] = unlocked
         }
     }
 

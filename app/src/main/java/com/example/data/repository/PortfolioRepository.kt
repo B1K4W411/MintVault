@@ -36,6 +36,9 @@ class PortfolioRepository(
     private val holdingDao = db.stockHoldingDao()
 
     suspend fun searchTickers(query: String): Result<List<TickerSearchResult>> {
+        if (prefsRepo.preferencesFlow.first().offlineOnlyMode) {
+            return Result.success(emptyList())
+        }
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return Result.success(emptyList())
         return runCatching {
@@ -158,9 +161,32 @@ class PortfolioRepository(
         financeRepo.recomputeTodaySnapshot(rates)
     }
 
+    suspend fun updateManualHoldingPrice(
+        holding: StockHoldingEntity,
+        manualPriceNative: Double,
+        currencyCode: String
+    ) {
+        holdingDao.update(
+            holding.copy(
+                nativeCurrency = currencyCode,
+                lastPriceNative = manualPriceNative.coerceAtLeast(0.0),
+                previousCloseNative = if (holding.lastPriceNative > 0.0) holding.lastPriceNative else manualPriceNative,
+                lastUpdatedMillis = System.currentTimeMillis()
+            )
+        )
+        val rates = prefsRepo.preferencesFlow.first().fxRatesPerUsd
+        financeRepo.recomputeTodaySnapshot(rates)
+    }
+
     suspend fun refreshAllQuotesAndFx(): Result<Int> = coroutineScope {
+        val prefs = prefsRepo.preferencesFlow.first()
+        if (prefs.offlineOnlyMode) {
+            return@coroutineScope Result.failure(
+                IllegalStateException("Offline Only Mode is active — using saved prices.")
+            )
+        }
         val holdings = holdingDao.getAllOnce()
-        val currentRates = prefsRepo.preferencesFlow.first().fxRatesPerUsd.toMutableMap()
+        val currentRates = prefs.fxRatesPerUsd.toMutableMap()
 
         val fxPairs = SupportedCurrency.entries
             .filter { it != SupportedCurrency.USD }

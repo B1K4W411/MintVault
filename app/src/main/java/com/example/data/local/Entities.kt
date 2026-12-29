@@ -124,3 +124,53 @@ data class NetWorthSnapshotEntity(
     val liabilitiesUsd: Double,
     val netWorthUsd: Double
 )
+
+@Entity(tableName = "dividends")
+data class DividendEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val symbol: String,
+    val amountUsd: Double,
+    val payDateMillis: Long,
+    val isReceived: Boolean = false,
+    val notes: String = ""
+)
+
+@Entity(tableName = "manual_assets")
+data class ManualAssetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val assetType: String = TYPE_PHYSICAL, // REAL_ESTATE, GOLD, SILVER, PHYSICAL
+    val valuationUsd: Double,
+    val nativeValuation: Double = valuationUsd,
+    val currencyCode: String = "USD",
+    val quantity: Double = 1.0,
+    val unitLabel: String = "",
+    val purchasePriceUsd: Double = 0.0,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+) {
+    fun effectiveValuationUsd(ratesPerUsd: Map<String, Double>): Double {
+        return com.example.util.CurrencyUtils.nativeToUsd(nativeValuation, currencyCode, ratesPerUsd)
+    }
+
+    companion object {
+        const val TYPE_REAL_ESTATE = "REAL_ESTATE"
+        const val TYPE_GOLD = "GOLD"
+        const val TYPE_SILVER = "SILVER"
+        const val TYPE_PHYSICAL = "PHYSICAL"
+    }
+}
+
+@Entity(tableName = "auth_audit_logs")
+data class AuthAuditLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val eventType: String, // FAILED_PIN, LOCKOUT, EXPORT_AUTH_SUCCESS
+    val timestampMillis: Long = System.currentTimeMillis(),
+    val details: String = ""
+) {
+    companion object {
+        const val EVENT_FAILED_PIN = "FAILED_PIN"
+        const val EVENT_LOCKOUT = "LOCKOUT"
+        const val EVENT_EXPORT_AUTH_SUCCESS = "EXPORT_AUTH_SUCCESS"
+    }
+}
+

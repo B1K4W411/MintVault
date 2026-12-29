@@ -1,8 +1,11 @@
 package com.example.data.repository
 
+import com.example.data.local.AuthAuditLogEntity
 import com.example.data.local.BudgetCategoryEntity
+import com.example.data.local.DividendEntity
 import com.example.data.local.ExpenseEntity
 import com.example.data.local.IncomeEntity
+import com.example.data.local.ManualAssetEntity
 import com.example.data.local.MintVaultDatabase
 import com.example.data.local.NetWorthSnapshotEntity
 import com.example.data.local.RecurringExpenseEntity
@@ -24,6 +27,9 @@ class FinanceRepository(private val db: MintVaultDatabase) {
     private val wealthAccountDao = db.wealthAccountDao()
     private val stockHoldingDao = db.stockHoldingDao()
     private val netWorthSnapshotDao = db.netWorthSnapshotDao()
+    private val dividendDao = db.dividendDao()
+    private val manualAssetDao = db.manualAssetDao()
+    private val authAuditLogDao = db.authAuditLogDao()
 
     val categoriesFlow: Flow<List<BudgetCategoryEntity>> = budgetCategoryDao.observeAll()
     val allExpensesFlow: Flow<List<ExpenseEntity>> = expenseDao.observeAll()
@@ -32,6 +38,9 @@ class FinanceRepository(private val db: MintVaultDatabase) {
     val wealthAccountsFlow: Flow<List<WealthAccountEntity>> = wealthAccountDao.observeAll()
     val stockHoldingsFlow: Flow<List<StockHoldingEntity>> = stockHoldingDao.observeAll()
     val netWorthSnapshotsFlow: Flow<List<NetWorthSnapshotEntity>> = netWorthSnapshotDao.observeAll()
+    val dividendsFlow: Flow<List<DividendEntity>> = dividendDao.observeAll()
+    val manualAssetsFlow: Flow<List<ManualAssetEntity>> = manualAssetDao.observeAll()
+    val authAuditLogsFlow: Flow<List<AuthAuditLogEntity>> = authAuditLogDao.observeRecent()
 
     fun observeCurrentMonthExpenses(): Flow<List<ExpenseEntity>> {
         val (start, end) = DateUtils.currentMonthBoundsMillis()
@@ -378,6 +387,9 @@ class FinanceRepository(private val db: MintVaultDatabase) {
             CurrencyUtils.nativeToUsd(unitPrice * holding.shares, holding.nativeCurrency, ratesPerUsd)
         }
 
+        val manualAssets = manualAssetDao.getAllOnce()
+        val manualAssetsTotal = manualAssets.sumOf { it.effectiveValuationUsd(ratesPerUsd) }
+
         val now = System.currentTimeMillis()
         val dateKey = DateUtils.dateKeyForMillis(now)
 
@@ -387,13 +399,13 @@ class FinanceRepository(private val db: MintVaultDatabase) {
                 if (cursor.moveToFirst()) cursor.getDouble(0) else 0.0
             }
 
-        val netWorth = cashTotal + goalsTotal + portfolioTotal - liabilitiesTotal
-        if (accounts.isNotEmpty() || holdings.isNotEmpty() || goalsTotal > 0.0) {
+        val netWorth = cashTotal + manualAssetsTotal + goalsTotal + portfolioTotal - liabilitiesTotal
+        if (accounts.isNotEmpty() || holdings.isNotEmpty() || manualAssets.isNotEmpty() || goalsTotal > 0.0) {
             netWorthSnapshotDao.upsert(
                 NetWorthSnapshotEntity(
                     dateKey = dateKey,
                     timestampMillis = now,
-                    cashAssetsUsd = cashTotal,
+                    cashAssetsUsd = cashTotal + manualAssetsTotal,
                     savingsGoalsUsd = goalsTotal,
                     portfolioValueUsd = portfolioTotal,
                     liabilitiesUsd = liabilitiesTotal,
@@ -401,6 +413,61 @@ class FinanceRepository(private val db: MintVaultDatabase) {
                 )
             )
         }
+    }
+
+    suspend fun upsertDividend(dividend: DividendEntity): Long {
+        return if (dividend.id == 0L) {
+            dividendDao.insert(dividend)
+        } else {
+            dividendDao.update(dividend)
+            dividend.id
+        }
+    }
+
+    suspend fun toggleDividendReceived(dividend: DividendEntity, received: Boolean) {
+        dividendDao.update(dividend.copy(isReceived = received))
+    }
+
+    suspend fun deleteDividend(id: Long) {
+        dividendDao.deleteById(id)
+    }
+
+    suspend fun upsertManualAsset(
+        asset: ManualAssetEntity,
+        ratesPerUsd: Map<String, Double>
+    ): Long {
+        val valUsd = CurrencyUtils.nativeToUsd(asset.nativeValuation, asset.currencyCode, ratesPerUsd)
+        val normalized = asset.copy(
+            valuationUsd = valUsd.coerceAtLeast(0.0),
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        val id = if (normalized.id == 0L) {
+            manualAssetDao.insert(normalized)
+        } else {
+            manualAssetDao.update(normalized)
+            normalized.id
+        }
+        recomputeTodaySnapshot(ratesPerUsd)
+        return id
+    }
+
+    suspend fun deleteManualAsset(id: Long, ratesPerUsd: Map<String, Double>) {
+        manualAssetDao.deleteById(id)
+        recomputeTodaySnapshot(ratesPerUsd)
+    }
+
+    suspend fun logAuthEvent(eventType: String, details: String) {
+        authAuditLogDao.insert(
+            AuthAuditLogEntity(
+                eventType = eventType,
+                timestampMillis = System.currentTimeMillis(),
+                details = details
+            )
+        )
+    }
+
+    suspend fun clearAuthAuditLogs() {
+        authAuditLogDao.deleteAll()
     }
 
     suspend fun clearAllLocalData() {
@@ -411,6 +478,8 @@ class FinanceRepository(private val db: MintVaultDatabase) {
         savingsGoalDao.deleteAll()
         wealthAccountDao.deleteAll()
         stockHoldingDao.deleteAll()
+        dividendDao.deleteAll()
+        manualAssetDao.deleteAll()
         netWorthSnapshotDao.deleteAll()
     }
 }
