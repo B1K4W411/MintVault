@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Odomknúť MintVault</string>
     <string name="biometric_prompt_subtitle">Overte svoju totožnosť pre prístup</string>
     <string name="toggle_privacy_mask">Skryť alebo zobraziť sumy</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Živý náhľad</string>
+    <string name="theme_mode_section">Svetlý a tmavý režim</string>
+    <string name="theme_mode_section_sub">Vyberte jas prostredia</string>
+    <string name="theme_mode_system">Systém</string>
+    <string name="theme_mode_system_sub">Podľa zariadenia</string>
+    <string name="theme_mode_light">Svetlý</string>
+    <string name="theme_mode_light_sub">Jasne biely</string>
+    <string name="theme_mode_soft_light">Teplý papier</string>
+    <string name="theme_mode_soft_light_sub">Jemný krém</string>
+    <string name="theme_mode_dark">Tmavý</string>
+    <string name="theme_mode_dark_sub">Obsidián</string>
+    <string name="theme_mode_amoled">Pravá čierna</string>
+    <string name="theme_mode_amoled_sub">Čistá čierna OLED</string>
+    <string name="accent_color_section">Akcentová farba</string>
+    <string name="accent_color_section_sub">Vyberte si obľúbenú farbu</string>
+    <string name="accent_mint">Mäta</string>
+    <string name="accent_sapphire">Zafír</string>
+    <string name="accent_gold">Zlatá</string>
+    <string name="accent_rose">Ružová</string>
+    <string name="accent_violet">Fialová</string>
+    <string name="accent_teal">Modrozelená</string>
+    <string name="accent_coral">Koralová</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

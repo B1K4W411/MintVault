@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Iftaħ MintVault</string>
     <string name="biometric_prompt_subtitle">Ivverifika l-identità tiegħek</string>
     <string name="toggle_privacy_mask">Aħbi jew uri l-bilanċi</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Previżjoni diretta</string>
+    <string name="theme_mode_section">Modalità ċara u skura</string>
+    <string name="theme_mode_section_sub">Agħżel il-luminożità tal-app</string>
+    <string name="theme_mode_system">Sistema</string>
+    <string name="theme_mode_system_sub">Segwi l-apparat</string>
+    <string name="theme_mode_light">Ċar</string>
+    <string name="theme_mode_light_sub">Abjad qawwi</string>
+    <string name="theme_mode_soft_light">Karta sħuna</string>
+    <string name="theme_mode_soft_light_sub">Krema ratba</string>
+    <string name="theme_mode_dark">Skur</string>
+    <string name="theme_mode_dark_sub">Obsidjan</string>
+    <string name="theme_mode_amoled">Iswed veru</string>
+    <string name="theme_mode_amoled_sub">Iswed OLED pur</string>
+    <string name="accent_color_section">Kulur tal-aċċent</string>
+    <string name="accent_color_section_sub">Agħżel il-kulur li tħobb</string>
+    <string name="accent_mint">Nagħniegħ</string>
+    <string name="accent_sapphire">Żaffir</string>
+    <string name="accent_gold">Deheb</string>
+    <string name="accent_rose">Roża</string>
+    <string name="accent_violet">Vjola</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_coral">Qroll</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

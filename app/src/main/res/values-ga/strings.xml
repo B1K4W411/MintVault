@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Díghlasáil MintVault</string>
     <string name="biometric_prompt_subtitle">Deimhnigh d\'aitheantas</string>
     <string name="toggle_privacy_mask">Folaigh nó taispeáin iarmhéideanna</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Réamhamharc beo</string>
+    <string name="theme_mode_section">Mód geal agus dorcha</string>
+    <string name="theme_mode_section_sub">Roghnaigh gile an aip</string>
+    <string name="theme_mode_system">Córas</string>
+    <string name="theme_mode_system_sub">Lean an gléas</string>
+    <string name="theme_mode_light">Geal</string>
+    <string name="theme_mode_light_sub">Geal glan</string>
+    <string name="theme_mode_soft_light">Páipéar te</string>
+    <string name="theme_mode_soft_light_sub">Uachtar bog</string>
+    <string name="theme_mode_dark">Dorcha</string>
+    <string name="theme_mode_dark_sub">Obsaidian</string>
+    <string name="theme_mode_amoled">Fíordhubh</string>
+    <string name="theme_mode_amoled_sub">Dubh íon OLED</string>
+    <string name="accent_color_section">Dath aibhsithe</string>
+    <string name="accent_color_section_sub">Roghnaigh an dath is fearr leat</string>
+    <string name="accent_mint">Miontas</string>
+    <string name="accent_sapphire">Saifír</string>
+    <string name="accent_gold">Ór</string>
+    <string name="accent_rose">Rós</string>
+    <string name="accent_violet">Corcra</string>
+    <string name="accent_teal">Téal</string>
+    <string name="accent_coral">Coiréal</string>
+    <string name="accent_indigo">Indeagó</string>
 </resources>

@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Ava MintVault</string>
     <string name="biometric_prompt_subtitle">Kinnita oma isik</string>
     <string name="toggle_privacy_mask">Peida või kuva saldod</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Reaalajas eelvaade</string>
+    <string name="theme_mode_section">Hele ja tume režiim</string>
+    <string name="theme_mode_section_sub">Vali rakenduse heledus</string>
+    <string name="theme_mode_system">Süsteem</string>
+    <string name="theme_mode_system_sub">Järgi seadet</string>
+    <string name="theme_mode_light">Hele</string>
+    <string name="theme_mode_light_sub">Kirkalt hele</string>
+    <string name="theme_mode_soft_light">Soe paber</string>
+    <string name="theme_mode_soft_light_sub">Pehme kreem</string>
+    <string name="theme_mode_dark">Tume</string>
+    <string name="theme_mode_dark_sub">Obsidiaan</string>
+    <string name="theme_mode_amoled">Täismust</string>
+    <string name="theme_mode_amoled_sub">Puhas OLED must</string>
+    <string name="accent_color_section">Aktsentvärv</string>
+    <string name="accent_color_section_sub">Vali endale meelepärane värv</string>
+    <string name="accent_mint">Münt</string>
+    <string name="accent_sapphire">Safiir</string>
+    <string name="accent_gold">Kuld</string>
+    <string name="accent_rose">Roosa</string>
+    <string name="accent_violet">Violetne</string>
+    <string name="accent_teal">Sinakasroheline</string>
+    <string name="accent_coral">Korall</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

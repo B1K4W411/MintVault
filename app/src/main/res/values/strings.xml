@@ -387,4 +387,29 @@
     <string name="biometric_prompt_title">Unlock MintVault</string>
     <string name="biometric_prompt_subtitle">Verify your identity to access your private finances</string>
     <string name="toggle_privacy_mask">Hide or Show Balances</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Live preview</string>
+    <string name="theme_mode_section">Light &amp; Dark Mode</string>
+    <string name="theme_mode_section_sub">Choose how bright or dark your studio feels</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_system_sub">Match device</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_light_sub">Crisp bright</string>
+    <string name="theme_mode_soft_light">Warm Paper</string>
+    <string name="theme_mode_soft_light_sub">Soft cream</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_mode_dark_sub">Obsidian slate</string>
+    <string name="theme_mode_amoled">True Black</string>
+    <string name="theme_mode_amoled_sub">Pure OLED black for max contrast</string>
+    <string name="accent_color_section">Accent Color</string>
+    <string name="accent_color_section_sub">Pick the color you love for buttons, charts &amp; highlights</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_sapphire">Sapphire</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_rose">Rose</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

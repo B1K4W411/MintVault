@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">Desbloquear MintVault</string>
     <string name="biometric_prompt_subtitle">Confirme sua identidade para acessar</string>
     <string name="toggle_privacy_mask">Ocultar ou exibir saldos</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Pré-visualização</string>
+    <string name="theme_mode_section">Modo claro e escuro</string>
+    <string name="theme_mode_section_sub">Escolha o brilho do aplicativo</string>
+    <string name="theme_mode_system">Sistema</string>
+    <string name="theme_mode_system_sub">Seguir dispositivo</string>
+    <string name="theme_mode_light">Claro</string>
+    <string name="theme_mode_light_sub">Branco nítido</string>
+    <string name="theme_mode_soft_light">Papel quente</string>
+    <string name="theme_mode_soft_light_sub">Creme suave</string>
+    <string name="theme_mode_dark">Escuro</string>
+    <string name="theme_mode_dark_sub">Obsidiana</string>
+    <string name="theme_mode_amoled">Preto puro</string>
+    <string name="theme_mode_amoled_sub">Preto OLED puro</string>
+    <string name="accent_color_section">Cor de destaque</string>
+    <string name="accent_color_section_sub">Escolha a cor que você mais gosta</string>
+    <string name="accent_mint">Menta</string>
+    <string name="accent_sapphire">Safira</string>
+    <string name="accent_gold">Ouro</string>
+    <string name="accent_rose">Rosa</string>
+    <string name="accent_violet">Violeta</string>
+    <string name="accent_teal">Azul-petróleo</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_indigo">Índigo</string>
 </resources>

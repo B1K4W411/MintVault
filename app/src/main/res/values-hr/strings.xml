@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Otključaj MintVault</string>
     <string name="biometric_prompt_subtitle">Potvrdite identitet za pristup financijama</string>
     <string name="toggle_privacy_mask">Sakrij ili prikaži iznose</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Pregled uživo</string>
+    <string name="theme_mode_section">Svijetli i tamni način</string>
+    <string name="theme_mode_section_sub">Odaberite svjetlinu sučelja</string>
+    <string name="theme_mode_system">Sustav</string>
+    <string name="theme_mode_system_sub">Prati uređaj</string>
+    <string name="theme_mode_light">Svijetli</string>
+    <string name="theme_mode_light_sub">Čisto bijeli</string>
+    <string name="theme_mode_soft_light">Topli papir</string>
+    <string name="theme_mode_soft_light_sub">Meka krema</string>
+    <string name="theme_mode_dark">Tamni</string>
+    <string name="theme_mode_dark_sub">Opsidijan</string>
+    <string name="theme_mode_amoled">Prava crna</string>
+    <string name="theme_mode_amoled_sub">Čista OLED crna</string>
+    <string name="accent_color_section">Naglašena boja</string>
+    <string name="accent_color_section_sub">Odaberite omiljenu boju</string>
+    <string name="accent_mint">Menta</string>
+    <string name="accent_sapphire">Safir</string>
+    <string name="accent_gold">Zlatna</string>
+    <string name="accent_rose">Ružičasta</string>
+    <string name="accent_violet">Ljubičasta</string>
+    <string name="accent_teal">Tirkizna</string>
+    <string name="accent_coral">Koraljna</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

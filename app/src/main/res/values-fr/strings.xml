@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">Déverrouiller MintVault</string>
     <string name="biometric_prompt_subtitle">Vérifiez votre identité pour accéder à vos finances</string>
     <string name="toggle_privacy_mask">Masquer ou afficher les soldes</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Aperçu en direct</string>
+    <string name="theme_mode_section">Mode clair et sombre</string>
+    <string name="theme_mode_section_sub">Choisissez la luminosité de l’interface</string>
+    <string name="theme_mode_system">Système</string>
+    <string name="theme_mode_system_sub">Selon l’appareil</string>
+    <string name="theme_mode_light">Clair</string>
+    <string name="theme_mode_light_sub">Blanc lumineux</string>
+    <string name="theme_mode_soft_light">Papier chaud</string>
+    <string name="theme_mode_soft_light_sub">Crème douce</string>
+    <string name="theme_mode_dark">Sombre</string>
+    <string name="theme_mode_dark_sub">Obsidienne</string>
+    <string name="theme_mode_amoled">Noir pur</string>
+    <string name="theme_mode_amoled_sub">Noir OLED pur</string>
+    <string name="accent_color_section">Couleur d’accent</string>
+    <string name="accent_color_section_sub">Choisissez votre couleur préférée</string>
+    <string name="accent_mint">Menthe</string>
+    <string name="accent_sapphire">Saphir</string>
+    <string name="accent_gold">Or</string>
+    <string name="accent_rose">Rose</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_teal">Sarcelle</string>
+    <string name="accent_coral">Corail</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

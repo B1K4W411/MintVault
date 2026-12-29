@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">MintVault のロック解除</string>
     <string name="biometric_prompt_subtitle">財務データにアクセスするため本人確認を行います</string>
     <string name="toggle_privacy_mask">残高の表示/非表示を切り替え</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">ライブプレビュー</string>
+    <string name="theme_mode_section">ライト・ダークモード</string>
+    <string name="theme_mode_section_sub">画面の明るさを選択</string>
+    <string name="theme_mode_system">システム</string>
+    <string name="theme_mode_system_sub">端末に合わせる</string>
+    <string name="theme_mode_light">ライト</string>
+    <string name="theme_mode_light_sub">クリアホワイト</string>
+    <string name="theme_mode_soft_light">ウォームペーパー</string>
+    <string name="theme_mode_soft_light_sub">クリーム調</string>
+    <string name="theme_mode_dark">ダーク</string>
+    <string name="theme_mode_dark_sub">オブシディアン</string>
+    <string name="theme_mode_amoled">トゥルーブラック</string>
+    <string name="theme_mode_amoled_sub">純黒 OLED</string>
+    <string name="accent_color_section">アクセントカラー</string>
+    <string name="accent_color_section_sub">お好みのカラーを選択</string>
+    <string name="accent_mint">ミント</string>
+    <string name="accent_sapphire">サファイア</string>
+    <string name="accent_gold">ゴールド</string>
+    <string name="accent_rose">ローズ</string>
+    <string name="accent_violet">バイオレット</string>
+    <string name="accent_teal">ティール</string>
+    <string name="accent_coral">コーラル</string>
+    <string name="accent_indigo">インディゴ</string>
 </resources>

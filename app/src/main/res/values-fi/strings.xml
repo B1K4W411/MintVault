@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Avaa MintVault</string>
     <string name="biometric_prompt_subtitle">Vahvista henkilöllisyytesi</string>
     <string name="toggle_privacy_mask">Piilota tai näytä saldot</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Live-esikatselu</string>
+    <string name="theme_mode_section">Vaalea &amp; tumma tila</string>
+    <string name="theme_mode_section_sub">Valitse sovelluksen kirkkaus</string>
+    <string name="theme_mode_system">Järjestelmä</string>
+    <string name="theme_mode_system_sub">Seuraa laitetta</string>
+    <string name="theme_mode_light">Vaalea</string>
+    <string name="theme_mode_light_sub">Raikas kirkas</string>
+    <string name="theme_mode_soft_light">Lämmin paperi</string>
+    <string name="theme_mode_soft_light_sub">Pehmeä kerma</string>
+    <string name="theme_mode_dark">Tumma</string>
+    <string name="theme_mode_dark_sub">Obsidiaani</string>
+    <string name="theme_mode_amoled">Täysmusta</string>
+    <string name="theme_mode_amoled_sub">Puhdas OLED-musta</string>
+    <string name="accent_color_section">Korostusväri</string>
+    <string name="accent_color_section_sub">Valitse lempivärisi painikkeisiin ja kaavioihin</string>
+    <string name="accent_mint">Minttu</string>
+    <string name="accent_sapphire">Safiiri</string>
+    <string name="accent_gold">Kulta</string>
+    <string name="accent_rose">Roosa</string>
+    <string name="accent_violet">Violetti</string>
+    <string name="accent_teal">Petrooli</string>
+    <string name="accent_coral">Koralli</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

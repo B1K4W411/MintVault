@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">Sblocca MintVault</string>
     <string name="biometric_prompt_subtitle">Verifica la tua identità per accedere</string>
     <string name="toggle_privacy_mask">Nascondi o mostra saldi</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Anteprima dal vivo</string>
+    <string name="theme_mode_section">Modalità chiara e scura</string>
+    <string name="theme_mode_section_sub">Scegli la luminosità dell’app</string>
+    <string name="theme_mode_system">Sistema</string>
+    <string name="theme_mode_system_sub">Segui dispositivo</string>
+    <string name="theme_mode_light">Chiaro</string>
+    <string name="theme_mode_light_sub">Bianco nitido</string>
+    <string name="theme_mode_soft_light">Carta calda</string>
+    <string name="theme_mode_soft_light_sub">Crema morbida</string>
+    <string name="theme_mode_dark">Scuro</string>
+    <string name="theme_mode_dark_sub">Ossidiana</string>
+    <string name="theme_mode_amoled">Nero puro</string>
+    <string name="theme_mode_amoled_sub">Nero OLED puro</string>
+    <string name="accent_color_section">Colore d’accento</string>
+    <string name="accent_color_section_sub">Scegli il colore che preferisci</string>
+    <string name="accent_mint">Menta</string>
+    <string name="accent_sapphire">Zaffiro</string>
+    <string name="accent_gold">Oro</string>
+    <string name="accent_rose">Rosa</string>
+    <string name="accent_violet">Viola</string>
+    <string name="accent_teal">Ottanio</string>
+    <string name="accent_coral">Corallo</string>
+    <string name="accent_indigo">Indaco</string>
 </resources>

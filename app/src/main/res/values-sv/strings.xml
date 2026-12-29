@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">Lås upp MintVault</string>
     <string name="biometric_prompt_subtitle">Bekräfta din identitet för att komma åt ekonomin</string>
     <string name="toggle_privacy_mask">Dölj eller visa saldon</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Förhandsvisning</string>
+    <string name="theme_mode_section">Ljust och mörkt läge</string>
+    <string name="theme_mode_section_sub">Välj appens ljusstyrka</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_system_sub">Följ enheten</string>
+    <string name="theme_mode_light">Ljust</string>
+    <string name="theme_mode_light_sub">Krispigt vitt</string>
+    <string name="theme_mode_soft_light">Varmt papper</string>
+    <string name="theme_mode_soft_light_sub">Mjuk kräm</string>
+    <string name="theme_mode_dark">Mörkt</string>
+    <string name="theme_mode_dark_sub">Obsidian</string>
+    <string name="theme_mode_amoled">Äkta svart</string>
+    <string name="theme_mode_amoled_sub">Ren OLED-svart</string>
+    <string name="accent_color_section">Accentfärg</string>
+    <string name="accent_color_section_sub">Välj din favoritfärg</string>
+    <string name="accent_mint">Mynta</string>
+    <string name="accent_sapphire">Safir</string>
+    <string name="accent_gold">Guld</string>
+    <string name="accent_rose">Rosa</string>
+    <string name="accent_violet">Violett</string>
+    <string name="accent_teal">Turkos</string>
+    <string name="accent_coral">Korall</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

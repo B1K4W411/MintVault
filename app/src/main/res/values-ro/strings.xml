@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Deblochează MintVault</string>
     <string name="biometric_prompt_subtitle">Confirmă identitatea pentru acces</string>
     <string name="toggle_privacy_mask">Ascunde sau afișează sumele</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Previzualizare live</string>
+    <string name="theme_mode_section">Mod luminos și întunecat</string>
+    <string name="theme_mode_section_sub">Alegeți luminozitatea interfeței</string>
+    <string name="theme_mode_system">Sistem</string>
+    <string name="theme_mode_system_sub">Urmează dispozitivul</string>
+    <string name="theme_mode_light">Luminos</string>
+    <string name="theme_mode_light_sub">Alb clar</string>
+    <string name="theme_mode_soft_light">Hârtie caldă</string>
+    <string name="theme_mode_soft_light_sub">Crem moale</string>
+    <string name="theme_mode_dark">Întunecat</string>
+    <string name="theme_mode_dark_sub">Obsidian</string>
+    <string name="theme_mode_amoled">Negru pur</string>
+    <string name="theme_mode_amoled_sub">Negru OLED pur</string>
+    <string name="accent_color_section">Culoare accent</string>
+    <string name="accent_color_section_sub">Alegeți culoarea preferată</string>
+    <string name="accent_mint">Mentă</string>
+    <string name="accent_sapphire">Safir</string>
+    <string name="accent_gold">Auriu</string>
+    <string name="accent_rose">Roz</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_teal">Turcoaz</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

@@ -169,7 +169,10 @@ fun MintVaultRoot(
     }.toTypedArray()
 
     CompositionLocalProvider(*providedValues) {
-        MintVaultTheme(themePreset = state.preferences.themePreset) {
+        MintVaultTheme(
+            themeMode = state.preferences.themeMode,
+            accentColor = state.preferences.accentColor
+        ) {
             MintVaultApp(viewModel = viewModel)
         }
     }
@@ -579,7 +582,8 @@ fun MintVaultApp(
                         SettingsScreen(
                             state = state,
                             onSelectLanguage = viewModel::setLanguage,
-                            onSelectTheme = viewModel::setThemePreset,
+                            onSelectThemeMode = viewModel::setThemeMode,
+                            onSelectAccentColor = viewModel::setAccentColor,
                             onSelectCurrency = viewModel::setDisplayCurrency,
                             onToggleNotifications = viewModel::setNotificationsEnabled,
                             onToggleExpenseNotifications = viewModel::setExpenseNotificationsEnabled,

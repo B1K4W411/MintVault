@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Ξεκλείδωμα MintVault</string>
     <string name="biometric_prompt_subtitle">Επιβεβαιώστε την ταυτότητά σας</string>
     <string name="toggle_privacy_mask">Απόκρυψη ή εμφάνιση ποσών</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Ζωντανή προεπισκόπηση</string>
+    <string name="theme_mode_section">Φωτεινή &amp; σκοτεινή λειτουργία</string>
+    <string name="theme_mode_section_sub">Επιλέξτε τη φωτεινότητα της εφαρμογής</string>
+    <string name="theme_mode_system">Σύστημα</string>
+    <string name="theme_mode_system_sub">Ακολουθεί τη συσκευή</string>
+    <string name="theme_mode_light">Φωτεινό</string>
+    <string name="theme_mode_light_sub">Καθαρό λευκό</string>
+    <string name="theme_mode_soft_light">Ζεστό χαρτί</string>
+    <string name="theme_mode_soft_light_sub">Απαλό κρεμ</string>
+    <string name="theme_mode_dark">Σκοτεινό</string>
+    <string name="theme_mode_dark_sub">Οψιδιανός</string>
+    <string name="theme_mode_amoled">Απόλυτο μαύρο</string>
+    <string name="theme_mode_amoled_sub">Καθαρό μαύρο OLED</string>
+    <string name="accent_color_section">Χρώμα έμφασης</string>
+    <string name="accent_color_section_sub">Επιλέξτε το αγαπημένο σας χρώμα</string>
+    <string name="accent_mint">Μέντα</string>
+    <string name="accent_sapphire">Ζαφείρι</string>
+    <string name="accent_gold">Χρυσό</string>
+    <string name="accent_rose">Ροζ</string>
+    <string name="accent_violet">Βιολετί</string>
+    <string name="accent_teal">Πετρόλ</string>
+    <string name="accent_coral">Κοραλί</string>
+    <string name="accent_indigo">Ινδικό</string>
 </resources>

@@ -33,17 +33,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,7 +92,8 @@ import com.example.data.preferences.SupportedCurrency
 import com.example.notifications.BudgetAlertNotifier
 import com.example.ui.components.SetupPinSheet
 import com.example.ui.components.WealthCard
-import com.example.ui.theme.AppThemePreset
+import com.example.ui.theme.AppAccentColor
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.NumericTextStyles
 import com.example.ui.viewmodel.MainFinanceUiState
 import java.util.Locale
@@ -97,7 +103,8 @@ import java.util.Locale
 fun SettingsScreen(
     state: MainFinanceUiState,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onSelectTheme: (AppThemePreset) -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSelectAccentColor: (AppAccentColor) -> Unit,
     onSelectCurrency: (SupportedCurrency) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     onToggleExpenseNotifications: (Boolean) -> Unit,
@@ -320,96 +327,195 @@ fun SettingsScreen(
                 }
             }
 
-            // Theme & Accent Color Selector
+            // Appearance: Light/Dark Mode + Accent Color Selector
             item {
+                val selectedMode = state.preferences.themeMode
+                val selectedAccent = state.preferences.accentColor
+
                 WealthCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = stringResource(R.string.theme_colors_section),
-                            tint = colors.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.theme_colors_section),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = stringResource(R.string.theme_colors_section),
+                                tint = colors.primary
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.theme_colors_section),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.primaryContainer
+                        ) {
+                            Text(
+                                text = "${stringResource(selectedMode.labelResId)} · ${stringResource(selectedAccent.labelResId)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Live Miniature Preview of active mode + accent color
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.background,
+                        border = BorderStroke(1.dp, colors.outline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.appearance_preview_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.75f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(colors.surfaceVariant)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.68f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(colors.primary)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.primary
+                            ) {
+                                Text(
+                                    text = stringResource(selectedAccent.labelResId),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Option 1: Light / Dark Mode
                     Text(
-                        text = stringResource(R.string.theme_colors_sub),
+                        text = stringResource(R.string.theme_mode_section),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.theme_mode_section_sub),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppThemePreset.entries.forEach { preset ->
-                            val selected = state.preferences.themePreset == preset
-                            Surface(
-                                onClick = { onSelectTheme(preset) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("theme_option_${preset.key}"),
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) colors.primaryContainer else colors.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) colors.primary else colors.outline
-                                )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ThemeModeCard(
+                                mode = AppThemeMode.SYSTEM,
+                                icon = Icons.Rounded.BrightnessAuto,
+                                selected = selectedMode == AppThemeMode.SYSTEM,
+                                onClick = { onSelectThemeMode(AppThemeMode.SYSTEM) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ThemeModeCard(
+                                mode = AppThemeMode.LIGHT,
+                                icon = Icons.Rounded.LightMode,
+                                selected = selectedMode == AppThemeMode.LIGHT,
+                                onClick = { onSelectThemeMode(AppThemeMode.LIGHT) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ThemeModeCard(
+                                mode = AppThemeMode.SOFT_LIGHT,
+                                icon = Icons.Rounded.WbSunny,
+                                selected = selectedMode == AppThemeMode.SOFT_LIGHT,
+                                onClick = { onSelectThemeMode(AppThemeMode.SOFT_LIGHT) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ThemeModeCard(
+                                mode = AppThemeMode.DARK,
+                                icon = Icons.Rounded.DarkMode,
+                                selected = selectedMode == AppThemeMode.DARK,
+                                onClick = { onSelectThemeMode(AppThemeMode.DARK) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        ThemeModeCard(
+                            mode = AppThemeMode.AMOLED,
+                            icon = Icons.Rounded.Contrast,
+                            selected = selectedMode == AppThemeMode.AMOLED,
+                            onClick = { onSelectThemeMode(AppThemeMode.AMOLED) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        color = colors.outline.copy(alpha = 0.55f)
+                    )
+
+                    // Option 2: Accent Color Picker (4x2 Swatch Grid)
+                    Text(
+                        text = stringResource(R.string.accent_color_section),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.accent_color_section_sub),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    val accentRows = remember { AppAccentColor.entries.chunked(4) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accentRows.forEach { rowColors ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        // 3-swatch preview pill
-                                        Row(
-                                            modifier = Modifier
-                                                .background(preset.background, RoundedCornerShape(10.dp))
-                                                .border(1.dp, preset.outline, RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(12.dp)
-                                                    .clip(CircleShape)
-                                                    .background(preset.primary)
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(12.dp)
-                                                    .clip(CircleShape)
-                                                    .background(preset.secondary)
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column {
-                                            Text(
-                                                text = preset.displayName,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = colors.onSurface
-                                            )
-                                            Text(
-                                                text = preset.subtitle,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = colors.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = "Selected Theme",
-                                            tint = colors.primary
-                                        )
-                                    }
+                                rowColors.forEach { accent ->
+                                    val isSelected = selectedAccent == accent
+                                    AccentColorTile(
+                                        accent = accent,
+                                        selected = isSelected,
+                                        onClick = { onSelectAccentColor(accent) },
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -1027,3 +1133,161 @@ private fun SecurityCheckRow(
         )
     }
 }
+
+@Composable
+private fun ThemeModeCard(
+    mode: AppThemeMode,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) colors.primaryContainer.copy(alpha = 0.7f) else colors.surfaceVariant.copy(alpha = 0.6f),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) colors.primary else colors.outline
+        ),
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .testTag("theme_mode_${mode.key}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Split mini surface swatch showing background + card tone
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(mode.previewBg)
+                    .border(1.dp, colors.outline, RoundedCornerShape(8.dp))
+            ) {
+                if (mode == AppThemeMode.SYSTEM) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 14.dp)
+                            .background(mode.previewCard)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .align(Alignment.BottomEnd)
+                            .clip(RoundedCornerShape(topStart = 4.dp))
+                            .background(mode.previewCard)
+                    )
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (mode == AppThemeMode.LIGHT || mode == AppThemeMode.SOFT_LIGHT) {
+                        Color(0xFF1E293B)
+                    } else if (mode == AppThemeMode.SYSTEM) {
+                        colors.primary
+                    } else {
+                        Color(0xFFF8FAFC)
+                    },
+                    modifier = Modifier
+                        .size(14.dp)
+                        .align(Alignment.Center)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(mode.labelResId),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) colors.primary else colors.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = stringResource(mode.subtitleResId),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = stringResource(mode.labelResId),
+                    tint = colors.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentColorTile(
+    accent: AppAccentColor,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) colors.primaryContainer.copy(alpha = 0.55f) else colors.surfaceVariant.copy(alpha = 0.45f),
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) accent.swatchColor else colors.outline.copy(alpha = 0.65f)
+        ),
+        modifier = modifier
+            .heightIn(min = 68.dp)
+            .testTag("accent_color_${accent.key}")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(accent.swatchColor)
+                    .border(
+                        width = if (selected) 2.dp else 1.dp,
+                        color = if (selected) colors.onSurface else colors.outline.copy(alpha = 0.3f),
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = stringResource(accent.labelResId),
+                        tint = if (accent == AppAccentColor.GOLD || accent == AppAccentColor.MINT || accent == AppAccentColor.TEAL) {
+                            Color(0xFF0B0E11)
+                        } else {
+                            Color.White
+                        },
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Text(
+                text = stringResource(accent.labelResId),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}
+

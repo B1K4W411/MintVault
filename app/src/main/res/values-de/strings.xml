@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">MintVault entsperren</string>
     <string name="biometric_prompt_subtitle">Identität bestätigen, um Finanzdaten zu öffnen</string>
     <string name="toggle_privacy_mask">Beträge verbergen oder anzeigen</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Live-Vorschau</string>
+    <string name="theme_mode_section">Heller &amp; dunkler Modus</string>
+    <string name="theme_mode_section_sub">Wähle die Helligkeit der App</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_system_sub">Gerät folgen</string>
+    <string name="theme_mode_light">Hell</string>
+    <string name="theme_mode_light_sub">Klare Helligkeit</string>
+    <string name="theme_mode_soft_light">Warmes Papier</string>
+    <string name="theme_mode_soft_light_sub">Sanftes Creme</string>
+    <string name="theme_mode_dark">Dunkel</string>
+    <string name="theme_mode_dark_sub">Obsidian</string>
+    <string name="theme_mode_amoled">Tiefschwarz</string>
+    <string name="theme_mode_amoled_sub">Reines OLED-Schwarz</string>
+    <string name="accent_color_section">Akzentfarbe</string>
+    <string name="accent_color_section_sub">Wähle deine Lieblingsfarbe für Buttons &amp; Charts</string>
+    <string name="accent_mint">Minze</string>
+    <string name="accent_sapphire">Saphir</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_rose">Rose</string>
+    <string name="accent_violet">Violett</string>
+    <string name="accent_teal">Petrol</string>
+    <string name="accent_coral">Koralle</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

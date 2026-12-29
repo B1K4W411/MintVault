@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -16,50 +17,57 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
+val LocalAppThemeMode = staticCompositionLocalOf { AppThemeMode.DARK }
+val LocalAppAccentColor = staticCompositionLocalOf { AppAccentColor.MINT }
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
 val LocalAppThemePreset = staticCompositionLocalOf { AppThemePreset.OBSIDIAN_MINT }
 
-private fun buildColorScheme(preset: AppThemePreset): ColorScheme {
-    return if (preset.isDark) {
+private fun buildColorScheme(
+    surfacePalette: ThemeSurfacePalette,
+    accentColor: AppAccentColor
+): ColorScheme {
+    val accent = accentColor.tokensFor(surfacePalette.isDark)
+    return if (surfacePalette.isDark) {
         darkColorScheme(
-            primary = preset.primary,
-            onPrimary = preset.onPrimary,
-            primaryContainer = preset.primaryContainer,
-            onPrimaryContainer = preset.onPrimaryContainer,
-            secondary = preset.secondary,
-            onSecondary = preset.onPrimary,
-            secondaryContainer = preset.secondaryContainer,
-            onSecondaryContainer = preset.secondary,
+            primary = accent.primary,
+            onPrimary = accent.onPrimary,
+            primaryContainer = accent.primaryContainer,
+            onPrimaryContainer = accent.onPrimaryContainer,
+            secondary = accent.secondary,
+            onSecondary = accent.onPrimary,
+            secondaryContainer = accent.secondaryContainer,
+            onSecondaryContainer = accent.secondary,
             tertiary = WarmAmberWarning,
-            onTertiary = preset.background,
+            onTertiary = surfacePalette.background,
             tertiaryContainer = AmberDarkContainer,
             onTertiaryContainer = WarmAmberWarning,
             error = CoralCrimsonDanger,
             onError = Color.White,
             errorContainer = DangerDarkContainer,
             onErrorContainer = CoralCrimsonDanger,
-            background = preset.background,
-            onBackground = preset.onBackground,
-            surface = preset.surface,
-            onSurface = preset.onBackground,
-            surfaceVariant = preset.surfaceVariant,
-            onSurfaceVariant = preset.onSurfaceVariant,
-            surfaceContainerLowest = preset.background,
-            surfaceContainerLow = preset.surface,
-            surfaceContainer = preset.surfaceVariant,
-            surfaceContainerHigh = preset.surfaceElevated,
-            outline = preset.outline,
-            outlineVariant = preset.outline.copy(alpha = 0.55f)
+            background = surfacePalette.background,
+            onBackground = surfacePalette.onBackground,
+            surface = surfacePalette.surface,
+            onSurface = surfacePalette.onBackground,
+            surfaceVariant = surfacePalette.surfaceVariant,
+            onSurfaceVariant = surfacePalette.onSurfaceVariant,
+            surfaceContainerLowest = surfacePalette.background,
+            surfaceContainerLow = surfacePalette.surface,
+            surfaceContainer = surfacePalette.surfaceVariant,
+            surfaceContainerHigh = surfacePalette.surfaceElevated,
+            outline = surfacePalette.outline,
+            outlineVariant = surfacePalette.outline.copy(alpha = 0.55f)
         )
     } else {
         lightColorScheme(
-            primary = preset.primary,
-            onPrimary = preset.onPrimary,
-            primaryContainer = preset.primaryContainer,
-            onPrimaryContainer = preset.onPrimaryContainer,
-            secondary = preset.secondary,
+            primary = accent.primary,
+            onPrimary = accent.onPrimary,
+            primaryContainer = accent.primaryContainer,
+            onPrimaryContainer = accent.onPrimaryContainer,
+            secondary = accent.secondary,
             onSecondary = Color.White,
-            secondaryContainer = preset.secondaryContainer,
-            onSecondaryContainer = preset.secondary,
+            secondaryContainer = accent.secondaryContainer,
+            onSecondaryContainer = accent.secondary,
             tertiary = Color(0xFFD97706),
             onTertiary = Color.White,
             tertiaryContainer = Color(0xFFFEF3C7),
@@ -68,18 +76,18 @@ private fun buildColorScheme(preset: AppThemePreset): ColorScheme {
             onError = Color.White,
             errorContainer = Color(0xFFFEE2E2),
             onErrorContainer = Color(0xFF991B1B),
-            background = preset.background,
-            onBackground = preset.onBackground,
-            surface = preset.surface,
-            onSurface = preset.onBackground,
-            surfaceVariant = preset.surfaceVariant,
-            onSurfaceVariant = preset.onSurfaceVariant,
-            surfaceContainerLowest = preset.surface,
-            surfaceContainerLow = preset.background,
-            surfaceContainer = preset.surfaceVariant,
-            surfaceContainerHigh = preset.surfaceElevated,
-            outline = preset.outline,
-            outlineVariant = preset.outline.copy(alpha = 0.65f)
+            background = surfacePalette.background,
+            onBackground = surfacePalette.onBackground,
+            surface = surfacePalette.surface,
+            onSurface = surfacePalette.onBackground,
+            surfaceVariant = surfacePalette.surfaceVariant,
+            onSurfaceVariant = surfacePalette.onSurfaceVariant,
+            surfaceContainerLowest = surfacePalette.surface,
+            surfaceContainerLow = surfacePalette.background,
+            surfaceContainer = surfacePalette.surfaceVariant,
+            surfaceContainerHigh = surfacePalette.surfaceElevated,
+            outline = surfacePalette.outline,
+            outlineVariant = surfacePalette.outline.copy(alpha = 0.65f)
         )
     }
 }
@@ -93,25 +101,33 @@ val MintVaultShapes = Shapes(
 
 @Composable
 fun MintVaultTheme(
-    themePreset: AppThemePreset = AppThemePreset.OBSIDIAN_MINT,
+    themeMode: AppThemeMode = AppThemeMode.DARK,
+    accentColor: AppAccentColor = AppAccentColor.MINT,
     content: @Composable () -> Unit
 ) {
+    val systemIsDark = isSystemInDarkTheme()
+    val surfacePalette = themeMode.resolveSurfacePalette(systemIsDark)
+    val isDark = surfacePalette.isDark
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !themePreset.isDark
-                    isAppearanceLightNavigationBars = !themePreset.isDark
+                    isAppearanceLightStatusBars = !isDark
+                    isAppearanceLightNavigationBars = !isDark
                 }
             }
         }
     }
 
-    CompositionLocalProvider(LocalAppThemePreset provides themePreset) {
+    CompositionLocalProvider(
+        LocalAppThemeMode provides themeMode,
+        LocalAppAccentColor provides accentColor,
+        LocalIsDarkTheme provides isDark
+    ) {
         MaterialTheme(
-            colorScheme = buildColorScheme(themePreset),
+            colorScheme = buildColorScheme(surfacePalette, accentColor),
             typography = MintVaultTypography,
             shapes = MintVaultShapes,
             content = content

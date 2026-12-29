@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">MintVault ontgrendelen</string>
     <string name="biometric_prompt_subtitle">Verifieer je identiteit voor toegang</string>
     <string name="toggle_privacy_mask">Bedragen verbergen of tonen</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Livevoorbeeld</string>
+    <string name="theme_mode_section">Lichte en donkere modus</string>
+    <string name="theme_mode_section_sub">Kies hoe licht of donker de app oogt</string>
+    <string name="theme_mode_system">Systeem</string>
+    <string name="theme_mode_system_sub">Volg apparaat</string>
+    <string name="theme_mode_light">Licht</string>
+    <string name="theme_mode_light_sub">Helder wit</string>
+    <string name="theme_mode_soft_light">Warm papier</string>
+    <string name="theme_mode_soft_light_sub">Zacht crème</string>
+    <string name="theme_mode_dark">Donker</string>
+    <string name="theme_mode_dark_sub">Obsidiaan</string>
+    <string name="theme_mode_amoled">Echt zwart</string>
+    <string name="theme_mode_amoled_sub">Puur OLED-zwart</string>
+    <string name="accent_color_section">Accentkleur</string>
+    <string name="accent_color_section_sub">Kies je favoriete kleur voor knoppen &amp; grafieken</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_sapphire">Saffier</string>
+    <string name="accent_gold">Goud</string>
+    <string name="accent_rose">Roze</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_teal">Blauwgroen</string>
+    <string name="accent_coral">Koraal</string>
+    <string name="accent_indigo">Indigo</string>
 </resources>

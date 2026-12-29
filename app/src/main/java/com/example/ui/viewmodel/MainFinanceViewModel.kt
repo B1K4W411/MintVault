@@ -29,6 +29,8 @@ import com.example.security.PinVerifyResult
 import com.example.security.SecurityPostureChecker
 import com.example.security.SecurityPostureReport
 import com.example.security.SecurityVaultManager
+import com.example.ui.theme.AppAccentColor
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.AppThemePreset
 import com.example.util.CurrencyUtils
 import com.example.util.DateUtils
@@ -896,6 +898,18 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     fun setThemePreset(preset: AppThemePreset) {
         viewModelScope.launch {
             prefsRepo.setThemePreset(preset)
+        }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            prefsRepo.setThemeMode(mode)
+        }
+    }
+
+    fun setAccentColor(accent: AppAccentColor) {
+        viewModelScope.launch {
+            prefsRepo.setAccentColor(accent)
         }
     }
 

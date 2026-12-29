@@ -370,4 +370,29 @@
     <string name="biometric_prompt_title">Odblokuj MintVault</string>
     <string name="biometric_prompt_subtitle">Potwierdź tożsamość, aby uzyskać dostęp</string>
     <string name="toggle_privacy_mask">Ukryj lub pokaż salda</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Podgląd na żywo</string>
+    <string name="theme_mode_section">Tryb jasny i ciemny</string>
+    <string name="theme_mode_section_sub">Wybierz jasność interfejsu</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_system_sub">Jak urządzenie</string>
+    <string name="theme_mode_light">Jasny</string>
+    <string name="theme_mode_light_sub">Wyrazista biel</string>
+    <string name="theme_mode_soft_light">Ciepły papier</string>
+    <string name="theme_mode_soft_light_sub">Delikatny krem</string>
+    <string name="theme_mode_dark">Ciemny</string>
+    <string name="theme_mode_dark_sub">Obsydian</string>
+    <string name="theme_mode_amoled">Prawdziwa czerń</string>
+    <string name="theme_mode_amoled_sub">Czysta czerń OLED</string>
+    <string name="accent_color_section">Kolor akcentu</string>
+    <string name="accent_color_section_sub">Wybierz swój ulubiony kolor</string>
+    <string name="accent_mint">Mięta</string>
+    <string name="accent_sapphire">Szafir</string>
+    <string name="accent_gold">Złoto</string>
+    <string name="accent_rose">Róż</string>
+    <string name="accent_violet">Fiolet</string>
+    <string name="accent_teal">Morski</string>
+    <string name="accent_coral">Koral</string>
+    <string name="accent_indigo">Indygo</string>
 </resources>

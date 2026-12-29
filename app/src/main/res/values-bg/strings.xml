@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">Отключване на MintVault</string>
     <string name="biometric_prompt_subtitle">Потвърдете самоличността си за достъп до финансите</string>
     <string name="toggle_privacy_mask">Скриване или показване на сумите</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Преглед на живо</string>
+    <string name="theme_mode_section">Светъл и тъмен режим</string>
+    <string name="theme_mode_section_sub">Изберете светлотата на приложението</string>
+    <string name="theme_mode_system">Системен</string>
+    <string name="theme_mode_system_sub">Според устройството</string>
+    <string name="theme_mode_light">Светъл</string>
+    <string name="theme_mode_light_sub">Ярък бял</string>
+    <string name="theme_mode_soft_light">Топла хартия</string>
+    <string name="theme_mode_soft_light_sub">Мек крем</string>
+    <string name="theme_mode_dark">Тъмен</string>
+    <string name="theme_mode_dark_sub">Обсидиан</string>
+    <string name="theme_mode_amoled">Истинско черно</string>
+    <string name="theme_mode_amoled_sub">Чисто черно OLED</string>
+    <string name="accent_color_section">Акцентен цвят</string>
+    <string name="accent_color_section_sub">Изберете любимия си акцент</string>
+    <string name="accent_mint">Мента</string>
+    <string name="accent_sapphire">Сапфир</string>
+    <string name="accent_gold">Злато</string>
+    <string name="accent_rose">Роза</string>
+    <string name="accent_violet">Виолетово</string>
+    <string name="accent_teal">Тюркоаз</string>
+    <string name="accent_coral">Корал</string>
+    <string name="accent_indigo">Индиго</string>
 </resources>

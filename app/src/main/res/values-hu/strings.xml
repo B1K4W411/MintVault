@@ -382,4 +382,29 @@
     <string name="biometric_prompt_title">MintVault feloldása</string>
     <string name="biometric_prompt_subtitle">Igazold a személyazonosságod a hozzáféréshez</string>
     <string name="toggle_privacy_mask">Összegek elrejtése vagy megjelenítése</string>
+
+    <!-- Appearance Modes & Accent Colors -->
+    <string name="appearance_preview_label">Élő előnézet</string>
+    <string name="theme_mode_section">Világos és sötét mód</string>
+    <string name="theme_mode_section_sub">Válassza ki a felület fényerejét</string>
+    <string name="theme_mode_system">Rendszer</string>
+    <string name="theme_mode_system_sub">Eszköz követése</string>
+    <string name="theme_mode_light">Világos</string>
+    <string name="theme_mode_light_sub">Élénk fehér</string>
+    <string name="theme_mode_soft_light">Meleg papír</string>
+    <string name="theme_mode_soft_light_sub">Lágy krém</string>
+    <string name="theme_mode_dark">Sötét</string>
+    <string name="theme_mode_dark_sub">Obszidián</string>
+    <string name="theme_mode_amoled">Igazi fekete</string>
+    <string name="theme_mode_amoled_sub">Tiszta OLED fekete</string>
+    <string name="accent_color_section">Kiemelőszín</string>
+    <string name="accent_color_section_sub">Válassza ki a kedvenc színét</string>
+    <string name="accent_mint">Menta</string>
+    <string name="accent_sapphire">Zafír</string>
+    <string name="accent_gold">Arany</string>
+    <string name="accent_rose">Rózsaszín</string>
+    <string name="accent_violet">Ibolya</string>
+    <string name="accent_teal">Pávakék</string>
+    <string name="accent_coral">Korall</string>
+    <string name="accent_indigo">Indigó</string>
 </resources>

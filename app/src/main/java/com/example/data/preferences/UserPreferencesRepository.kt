@@ -9,6 +9,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.R
+import com.example.ui.theme.AppAccentColor
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.AppThemePreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -111,6 +113,8 @@ data class UserPreferences(
     val notificationsEnabled: Boolean = true,
     val expenseNotificationsEnabled: Boolean = true,
     val themePreset: AppThemePreset = AppThemePreset.OBSIDIAN_MINT,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val accentColor: AppAccentColor = AppAccentColor.MINT,
     val fxRatesPerUsd: Map<String, Double> = SupportedCurrency.entries.associate { it.code to it.fallbackRatePerUsd },
     val enabledOverviewWidgets: List<OverviewWidget> = emptyList(),
     val screenshotProtectionEnabled: Boolean = true,
@@ -128,6 +132,8 @@ class UserPreferencesRepository(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val EXPENSE_NOTIFICATIONS_ENABLED = booleanPreferencesKey("expense_notifications_enabled")
         val THEME_PRESET = stringPreferencesKey("theme_preset")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val FX_RATES_SERIALIZED = stringPreferencesKey("fx_rates_serialized")
         val OVERVIEW_WIDGETS = stringPreferencesKey("overview_widgets")
         val SCREENSHOT_PROTECTION_ENABLED = booleanPreferencesKey("screenshot_protection_enabled")
@@ -143,6 +149,8 @@ class UserPreferencesRepository(private val context: Context) {
         val notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true
         val expenseNotificationsEnabled = prefs[Keys.EXPENSE_NOTIFICATIONS_ENABLED] ?: true
         val themePreset = AppThemePreset.fromKey(prefs[Keys.THEME_PRESET])
+        val themeMode = AppThemeMode.fromKey(prefs[Keys.THEME_MODE]) ?: themePreset.toThemeMode()
+        val accentColor = AppAccentColor.fromKey(prefs[Keys.ACCENT_COLOR]) ?: themePreset.toAccentColor()
         val parsedRates = parseRates(prefs[Keys.FX_RATES_SERIALIZED])
         val widgets = OverviewWidget.deserialize(prefs[Keys.OVERVIEW_WIDGETS])
         val screenshotProtection = prefs[Keys.SCREENSHOT_PROTECTION_ENABLED] ?: true
@@ -156,6 +164,8 @@ class UserPreferencesRepository(private val context: Context) {
             notificationsEnabled = notificationsEnabled,
             expenseNotificationsEnabled = expenseNotificationsEnabled,
             themePreset = themePreset,
+            themeMode = themeMode,
+            accentColor = accentColor,
             fxRatesPerUsd = parsedRates,
             enabledOverviewWidgets = widgets,
             screenshotProtectionEnabled = screenshotProtection,
@@ -193,6 +203,20 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setThemePreset(preset: AppThemePreset) {
         context.dataStore.edit { prefs ->
             prefs[Keys.THEME_PRESET] = preset.key
+            prefs[Keys.THEME_MODE] = preset.toThemeMode().key
+            prefs[Keys.ACCENT_COLOR] = preset.toAccentColor().key
+        }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.key
+        }
+    }
+
+    suspend fun setAccentColor(accent: AppAccentColor) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ACCENT_COLOR] = accent.key
         }
     }
 
