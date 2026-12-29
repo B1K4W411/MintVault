@@ -430,6 +430,7 @@ fun BudgetsScreen(
                     item = catUi,
                     displayCurrency = currency,
                     ratesPerUsd = rates,
+                    isPrivate = isPrivate,
                     onClick = { onEditCategory(catUi.category) }
                 )
             }
@@ -731,11 +732,11 @@ fun BudgetsScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "-${CurrencyUtils.formatNativeMoney(debt.nativeBalance, debt.currencyCode)}",
+                                    text = if (isPrivate) "••••••" else "-${CurrencyUtils.formatNativeMoney(debt.nativeBalance, debt.currencyCode)}",
                                     style = NumericTextStyles.figureMedium,
                                     color = colors.error
                                 )
-                                if (isForeignCurrency) {
+                                if (isForeignCurrency && !isPrivate) {
                                     Text(
                                         text = stringResource(
                                             R.string.approx_display_equivalent,
@@ -773,12 +774,16 @@ fun BudgetsScreen(
                             val pct = (ratio * 100f).toInt()
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = stringResource(
-                                    R.string.paid_progress_summary,
-                                    CurrencyUtils.formatNativeMoney(paidNative, debt.currencyCode),
-                                    CurrencyUtils.formatNativeMoney(originalTotalNative, debt.currencyCode),
-                                    pct
-                                ),
+                                text = if (isPrivate) {
+                                    "•••••• / ••••••"
+                                } else {
+                                    stringResource(
+                                        R.string.paid_progress_summary,
+                                        CurrencyUtils.formatNativeMoney(paidNative, debt.currencyCode),
+                                        CurrencyUtils.formatNativeMoney(originalTotalNative, debt.currencyCode),
+                                        pct
+                                    )
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.primary
                             )
@@ -901,7 +906,7 @@ fun BudgetsScreen(
                             )
                         }
                         Text(
-                            text = "-${CurrencyUtils.formatUsdAsDisplay(expense.amountUsd, currency, rates)}",
+                            text = if (isPrivate) "••••••" else "-${CurrencyUtils.formatUsdAsDisplay(expense.amountUsd, currency, rates)}",
                             style = NumericTextStyles.figureMedium,
                             color = colors.onSurface
                         )
@@ -925,6 +930,7 @@ private fun CategoryBudgetCard(
     item: CategoryProgressUi,
     displayCurrency: SupportedCurrency,
     ratesPerUsd: Map<String, Double>,
+    isPrivate: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -1001,13 +1007,17 @@ private fun CategoryBudgetCard(
                     }
                 }
                 Text(
-                    text = "${CurrencyUtils.formatUsdAsDisplay(item.spentUsd, displayCurrency, ratesPerUsd)} / ${CurrencyUtils.formatUsdAsDisplay(item.category.monthlyLimitUsd, displayCurrency, ratesPerUsd)}",
+                    text = if (isPrivate) {
+                        "•••••• / ••••••"
+                    } else {
+                        "${CurrencyUtils.formatUsdAsDisplay(item.spentUsd, displayCurrency, ratesPerUsd)} / ${CurrencyUtils.formatUsdAsDisplay(item.category.monthlyLimitUsd, displayCurrency, ratesPerUsd)}"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant
                 )
             }
             Text(
-                text = "${item.percentUsed}%",
+                text = if (isPrivate) "•••" else "${item.percentUsed}%",
                 style = NumericTextStyles.figureLarge,
                 color = statusColor
             )
@@ -1052,9 +1062,15 @@ private fun CategoryBudgetCard(
         ) {
             Text(
                 text = if (item.remainingUsd >= 0.0) {
-                    stringResource(R.string.amount_left, CurrencyUtils.formatUsdAsDisplay(item.remainingUsd, displayCurrency, ratesPerUsd))
+                    stringResource(
+                        R.string.amount_left,
+                        CurrencyUtils.maskIfPrivate(CurrencyUtils.formatUsdAsDisplay(item.remainingUsd, displayCurrency, ratesPerUsd), isPrivate)
+                    )
                 } else {
-                    stringResource(R.string.amount_over, CurrencyUtils.formatUsdAsDisplay(-item.remainingUsd, displayCurrency, ratesPerUsd))
+                    stringResource(
+                        R.string.amount_over,
+                        CurrencyUtils.maskIfPrivate(CurrencyUtils.formatUsdAsDisplay(-item.remainingUsd, displayCurrency, ratesPerUsd), isPrivate)
+                    )
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (item.remainingUsd >= 0.0) colors.onSurfaceVariant else colors.error

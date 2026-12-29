@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Shield
@@ -125,6 +127,8 @@ fun SettingsScreen(
     onOpenPrivacyDashboard: () -> Unit,
     onOpenEncryptedBackup: () -> Unit,
     onOpenFinancialTools: () -> Unit,
+    onOpenNews: () -> Unit = {},
+    onOpenFxConverter: () -> Unit = {},
     onEnterGhostMode: () -> Unit,
     onExitGhostMode: () -> Unit,
     onResetGhostMode: () -> Unit,
@@ -881,6 +885,52 @@ fun SettingsScreen(
                             Text("Wealth Tools & Assets", style = MaterialTheme.typography.labelLarge)
                             Text(
                                 text = "FIRE, mortgage simulator, dividends, gold & real estate",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSecondaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Financial News RSS Reader
+                    FilledTonalButton(
+                        onClick = onOpenNews,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_open_news_button")
+                    ) {
+                        Icon(Icons.Rounded.Newspaper, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Financial News (RSS)", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = if (state.preferences.offlineOnlyMode) "Blocked while Offline Only Mode is active"
+                                else "Bloomberg, WSJ, NY Times, Brussels Times & more",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSecondaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Online-Only Currency Converter + History
+                    FilledTonalButton(
+                        onClick = onOpenFxConverter,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_open_fx_button")
+                    ) {
+                        Icon(Icons.Rounded.CurrencyExchange, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("FX Rate Converter (Online)", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = if (state.preferences.offlineOnlyMode) "Blocked while Offline Only Mode is active"
+                                else "Convert any 2 currencies & check historical rates",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.onSecondaryContainer.copy(alpha = 0.8f)
                             )

@@ -173,7 +173,17 @@ fun PrivacyDashboardSheet(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ServiceAuditRow(
                         name = "Yahoo Finance (HTTPS / TLS)",
-                        purpose = if (offlineOnlyMode) "Blocked by Offline Only Mode" else "Optional live stock quotes & FX rates",
+                        purpose = if (offlineOnlyMode) "Blocked by Offline Only Mode" else "Optional live stock quotes & fallback FX history",
+                        isActive = !offlineOnlyMode
+                    )
+                    ServiceAuditRow(
+                        name = "Frankfurter / ECB (HTTPS / TLS)",
+                        purpose = if (offlineOnlyMode) "Blocked by Offline Only Mode" else "Online-only currency conversion & past-date rates",
+                        isActive = !offlineOnlyMode
+                    )
+                    ServiceAuditRow(
+                        name = "Financial RSS Feeds (HTTPS / TLS)",
+                        purpose = if (offlineOnlyMode) "Blocked by Offline Only Mode" else "Bloomberg, WSJ, NYT, Brussels Times, FT, CNBC, MarketWatch, BBC, Economist & Yahoo (on demand)",
                         isActive = !offlineOnlyMode
                     )
                     ServiceAuditRow(

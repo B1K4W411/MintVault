@@ -29,8 +29,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Savings
@@ -89,6 +92,9 @@ fun OverviewScreen(
     onAddIncome: () -> Unit,
     onRefreshQuotes: () -> Unit,
     onCustomizeWidgets: () -> Unit,
+    onOpenNews: () -> Unit = {},
+    onOpenFxConverter: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currency = state.preferences.displayCurrency
@@ -113,6 +119,108 @@ fun OverviewScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Quick-access bar: Financial News RSS, Online FX Converter, Wealth Tools
+        item(key = "quick_market_actions") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    onClick = onOpenNews,
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("overview_open_news_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Newspaper,
+                            contentDescription = "Financial News",
+                            tint = colors.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "News",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenFxConverter,
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("overview_open_fx_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CurrencyExchange,
+                            contentDescription = "Currency Converter",
+                            tint = colors.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "FX Rates",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenTools,
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("overview_open_tools_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Calculate,
+                            contentDescription = "Wealth Tools",
+                            tint = colors.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Tools",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
         // Standard Hero Net Worth & History Card (Always shown by default)
         item {
             var showExactNetWorth by remember { mutableStateOf(false) }
@@ -374,7 +482,10 @@ fun OverviewScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyIncomeUsd, currency, rates),
+                                        text = CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyIncomeUsd, currency, rates),
+                                            isPrivate
+                                        ),
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = colors.primary
                                     )
@@ -400,7 +511,10 @@ fun OverviewScreen(
                                 Text(
                                     text = stringResource(
                                         R.string.net_cash_flow_summary,
-                                        CurrencyUtils.formatUsdAsDisplay(state.monthlyNetCashFlowUsd, currency, rates, includeSign = true)
+                                        CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(state.monthlyNetCashFlowUsd, currency, rates, includeSign = true),
+                                            isPrivate
+                                        )
                                     ),
                                     style = NumericTextStyles.figureSmall,
                                     color = netColor
@@ -432,7 +546,10 @@ fun OverviewScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = CurrencyUtils.formatUsdAsDisplay(state.totalMonthlySpentUsd, currency, rates),
+                                        text = CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(state.totalMonthlySpentUsd, currency, rates),
+                                            isPrivate
+                                        ),
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = colors.onSurface
                                     )
@@ -477,13 +594,13 @@ fun OverviewScreen(
                                     text = if (remaining >= 0.0) {
                                         stringResource(
                                             R.string.remaining_of_budget,
-                                            CurrencyUtils.formatUsdAsDisplay(remaining, currency, rates),
-                                            CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyBudgetUsd, currency, rates)
+                                            CurrencyUtils.maskIfPrivate(CurrencyUtils.formatUsdAsDisplay(remaining, currency, rates), isPrivate),
+                                            CurrencyUtils.maskIfPrivate(CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyBudgetUsd, currency, rates), isPrivate)
                                         )
                                     } else {
                                         stringResource(
                                             R.string.over_monthly_budget,
-                                            CurrencyUtils.formatUsdAsDisplay(-remaining, currency, rates)
+                                            CurrencyUtils.maskIfPrivate(CurrencyUtils.formatUsdAsDisplay(-remaining, currency, rates), isPrivate)
                                         )
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
@@ -516,7 +633,10 @@ fun OverviewScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = CurrencyUtils.formatUsdAsDisplay(state.totalPortfolioValueUsd, currency, rates),
+                                        text = CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(state.totalPortfolioValueUsd, currency, rates),
+                                            isPrivate
+                                        ),
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = colors.onSurface
                                     )
@@ -528,7 +648,10 @@ fun OverviewScreen(
                                         } else {
                                             stringResource(
                                                 R.string.today_holdings_summary,
-                                                CurrencyUtils.formatUsdAsDisplay(state.totalPortfolioDayChangeUsd, currency, rates, includeSign = true),
+                                                CurrencyUtils.maskIfPrivate(
+                                                    CurrencyUtils.formatUsdAsDisplay(state.totalPortfolioDayChangeUsd, currency, rates, includeSign = true),
+                                                    isPrivate
+                                                ),
                                                 state.holdings.size
                                             )
                                         },
@@ -576,7 +699,10 @@ fun OverviewScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = CurrencyUtils.formatUsdAsDisplay(state.totalLiabilitiesUsd, currency, rates),
+                                        text = CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(state.totalLiabilitiesUsd, currency, rates),
+                                            isPrivate
+                                        ),
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = if (state.totalLiabilitiesUsd > 0.0) colors.error else colors.onSurface
                                     )
@@ -597,7 +723,7 @@ fun OverviewScreen(
                             } else {
                                 if (state.totalMonthlyDebtPaymentUsd > 0.0) {
                                     Text(
-                                        text = "${stringResource(R.string.monthly_payments_total)}: ${CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyDebtPaymentUsd, currency, rates)}",
+                                        text = "${stringResource(R.string.monthly_payments_total)}: ${CurrencyUtils.maskIfPrivate(CurrencyUtils.formatUsdAsDisplay(state.totalMonthlyDebtPaymentUsd, currency, rates), isPrivate)}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.onSurfaceVariant
                                     )
@@ -637,7 +763,10 @@ fun OverviewScreen(
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = CurrencyUtils.formatUsdAsDisplay(state.totalSavingsUsd, currency, rates),
+                                        text = CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(state.totalSavingsUsd, currency, rates),
+                                            isPrivate
+                                        ),
                                         style = MaterialTheme.typography.headlineMedium,
                                         color = colors.primary
                                     )
@@ -676,17 +805,21 @@ fun OverviewScreen(
                                             if (goal.isDebtPayoff && goal.paymentAmountUsd > 0.0 && remaining > 0.0) {
                                                 val leftCount = ceil(remaining / goal.paymentAmountUsd).toInt().coerceAtLeast(1)
                                                 Text(
-                                                    text = stringResource(
-                                                        R.string.payments_left_summary,
-                                                        leftCount,
-                                                        CurrencyUtils.formatUsdAsDisplay(goal.paymentAmountUsd, currency, rates, showDecimals = false)
-                                                    ),
+                                                    text = if (isPrivate) {
+                                                        "••••••"
+                                                    } else {
+                                                        stringResource(
+                                                            R.string.payments_left_summary,
+                                                            leftCount,
+                                                            CurrencyUtils.formatUsdAsDisplay(goal.paymentAmountUsd, currency, rates, showDecimals = false)
+                                                        )
+                                                    },
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = colors.primary
                                                 )
                                             } else {
                                                 Text(
-                                                    text = "${(ratio * 100).toInt()}%",
+                                                    text = if (isPrivate) "•••" else "${(ratio * 100).toInt()}%",
                                                     style = NumericTextStyles.figureSmall,
                                                     color = colors.primary
                                                 )
@@ -784,7 +917,11 @@ fun OverviewScreen(
                                         )
                                     }
                                     Text(
-                                        text = "-${CurrencyUtils.formatUsdAsDisplay(expense.amountUsd, currency, rates)}",
+                                        text = if (isPrivate) {
+                                            "••••••"
+                                        } else {
+                                            "-${CurrencyUtils.formatUsdAsDisplay(expense.amountUsd, currency, rates)}"
+                                        },
                                         style = NumericTextStyles.figureMedium,
                                         color = colors.onSurface
                                     )

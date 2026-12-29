@@ -111,7 +111,9 @@ import com.example.ui.components.AddEditRecurringExpenseSheet
 import com.example.ui.components.AddExpenseSheet
 import com.example.ui.components.ConfirmRestoreBackupDialog
 import com.example.ui.components.ContributeGoalSheet
+import com.example.ui.components.CurrencyConverterSheet
 import com.example.ui.components.EncryptedBackupSheet
+import com.example.ui.components.FinancialNewsSheet
 import com.example.ui.components.FinancialToolsSheet
 import com.example.ui.components.ManageAccountsSheet
 import com.example.ui.components.ManualHoldingPriceSheet
@@ -201,6 +203,8 @@ fun MintVaultApp(
     viewModel: MainFinanceViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val newsState by viewModel.newsState.collectAsStateWithLifecycle()
+    val fxConverterState by viewModel.fxConverterState.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val isSearchingTickers by viewModel.isSearchingTickers.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -225,6 +229,8 @@ fun MintVaultApp(
     var showPrivacyDashboardSheet by remember { mutableStateOf(false) }
     var showEncryptedBackupSheet by remember { mutableStateOf(false) }
     var showFinancialToolsSheet by remember { mutableStateOf(false) }
+    var showNewsSheet by remember { mutableStateOf(false) }
+    var showFxConverterSheet by remember { mutableStateOf(false) }
     var manualPriceTarget by remember { mutableStateOf<StockHoldingEntity?>(null) }
     var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
     var pendingImportPassphrase by remember { mutableStateOf<String?>(null) }
@@ -703,7 +709,10 @@ fun MintVaultApp(
                                 },
                                 onAddIncome = { incomeSheetState = true to null },
                                 onRefreshQuotes = { viewModel.refreshPortfolioQuotes(silentIfEmpty = false) },
-                                onCustomizeWidgets = { showPickWidgetsSheet = true }
+                                onCustomizeWidgets = { showPickWidgetsSheet = true },
+                                onOpenNews = { showNewsSheet = true },
+                                onOpenFxConverter = { showFxConverterSheet = true },
+                                onOpenTools = { showFinancialToolsSheet = true }
                             )
                         }
                         composable(ROUTE_BUDGETS) {
@@ -779,6 +788,8 @@ fun MintVaultApp(
                                 onOpenPrivacyDashboard = { showPrivacyDashboardSheet = true },
                                 onOpenEncryptedBackup = { showEncryptedBackupSheet = true },
                                 onOpenFinancialTools = { showFinancialToolsSheet = true },
+                                onOpenNews = { showNewsSheet = true },
+                                onOpenFxConverter = { showFxConverterSheet = true },
                                 onEnterGhostMode = {
                                     viewModel.enterGhostMode()
                                     navController.popBackStack()
@@ -1082,6 +1093,26 @@ fun MintVaultApp(
                 viewModel.updateManualHoldingPrice(target, priceNative, currencyCode)
             },
             onDismiss = { manualPriceTarget = null }
+        )
+    }
+
+    if (showNewsSheet) {
+        FinancialNewsSheet(
+            newsState = newsState,
+            offlineOnlyMode = state.preferences.offlineOnlyMode,
+            onSelectSource = viewModel::selectNewsSource,
+            onRefresh = { viewModel.refreshFinancialNews() },
+            onDismiss = { showNewsSheet = false }
+        )
+    }
+
+    if (showFxConverterSheet) {
+        CurrencyConverterSheet(
+            fxState = fxConverterState,
+            offlineOnlyMode = state.preferences.offlineOnlyMode,
+            onChangePair = viewModel::loadFxPair,
+            onLookupHistoricalDate = viewModel::lookupHistoricalFxDate,
+            onDismiss = { showFxConverterSheet = false }
         )
     }
 }

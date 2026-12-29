@@ -408,12 +408,19 @@ fun PortfolioScreen(
 
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = CurrencyUtils.formatUsdAsDisplay(holding.marketValueUsd, currency, rates),
+                                text = CurrencyUtils.maskIfPrivate(
+                                    CurrencyUtils.formatUsdAsDisplay(holding.marketValueUsd, currency, rates),
+                                    isPrivate
+                                ),
                                 style = NumericTextStyles.figureLarge,
                                 color = colors.onSurface
                             )
                             Text(
-                                text = "${CurrencyUtils.formatUsdAsDisplay(holding.totalGainUsd, currency, rates, includeSign = true)} (${CurrencyUtils.formatPercent(holding.totalGainPercent, includeSign = true)})",
+                                text = if (isPrivate) {
+                                    "••••••"
+                                } else {
+                                    "${CurrencyUtils.formatUsdAsDisplay(holding.totalGainUsd, currency, rates, includeSign = true)} (${CurrencyUtils.formatPercent(holding.totalGainPercent, includeSign = true)})"
+                                },
                                 style = NumericTextStyles.figureSmall,
                                 color = totalTint
                             )

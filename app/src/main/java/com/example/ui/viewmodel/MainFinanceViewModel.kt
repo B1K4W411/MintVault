@@ -25,6 +25,9 @@ import com.example.data.preferences.OverviewWidget
 import com.example.data.preferences.SupportedCurrency
 import com.example.data.preferences.UserPreferences
 import com.example.data.preferences.UserPreferencesRepository
+import com.example.data.remote.FinancialRssRepository
+import com.example.data.remote.FxHistoryRange
+import com.example.data.remote.FxRateService
 import com.example.data.remote.YahooFinanceApi
 import com.example.data.repository.FinanceRepository
 import com.example.data.repository.PortfolioRepository
@@ -37,6 +40,8 @@ import com.example.security.PinVerifyResult
 import com.example.security.SecurityPostureChecker
 import com.example.security.SecurityPostureReport
 import com.example.security.SecurityVaultManager
+import com.example.ui.components.FinancialNewsUiState
+import com.example.ui.components.FxConverterUiState
 import com.example.ui.theme.AppAccentColor
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.AppThemePreset
@@ -172,10 +177,22 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
     private val realFinanceRepo = FinanceRepository(database)
     private val ghostFinanceRepo = FinanceRepository(ghostDatabase)
     private val yahooApi = YahooFinanceApi.create { offlineOnlyKillSwitch }
+    private val rssRepo = FinancialRssRepository { offlineOnlyKillSwitch }
+    private val fxRateService = FxRateService(yahooApi) { offlineOnlyKillSwitch }
     private val realPortfolioRepo = PortfolioRepository(database, yahooApi, prefsRepo, realFinanceRepo)
     private val ghostPortfolioRepo = PortfolioRepository(ghostDatabase, yahooApi, prefsRepo, ghostFinanceRepo)
     private val alertNotifier = BudgetAlertNotifier(application)
     private val vaultManager = SecurityVaultManager(application)
+
+    private val _newsState = MutableStateFlow(FinancialNewsUiState())
+    val newsState: StateFlow<FinancialNewsUiState> = _newsState.asStateFlow()
+
+    private val _fxConverterState = MutableStateFlow(FxConverterUiState())
+    val fxConverterState: StateFlow<FxConverterUiState> = _fxConverterState.asStateFlow()
+
+    private var newsFetchJob: Job? = null
+    private var fxFetchJob: Job? = null
+    private var fxHistoricalJob: Job? = null
 
     private val isGhostModeFlow = MutableStateFlow(false)
     private val pendingRestoreFlow = MutableStateFlow<DecryptedBackup?>(null)
@@ -1422,6 +1439,119 @@ class MainFinanceViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             activeFinanceRepo().deleteManualAsset(id, uiState.value.preferences.fxRatesPerUsd)
             _uiMessages.tryEmit("Asset removed")
+        }
+    }
+
+    // --- Financial News RSS Reader ---
+    fun selectNewsSource(sourceId: String) {
+        _newsState.value = _newsState.value.copy(selectedSourceId = sourceId)
+        refreshFinancialNews(sourceId)
+    }
+
+    fun refreshFinancialNews(sourceId: String = _newsState.value.selectedSourceId) {
+        if (offlineOnlyKillSwitch) {
+            _newsState.value = _newsState.value.copy(
+                isLoading = false,
+                errorMessage = "Offline Only Mode is active — news requests are blocked."
+            )
+            return
+        }
+        newsFetchJob?.cancel()
+        newsFetchJob = viewModelScope.launch {
+            _newsState.value = _newsState.value.copy(
+                isLoading = true,
+                selectedSourceId = sourceId,
+                errorMessage = null
+            )
+            runCatching {
+                rssRepo.fetchNews(sourceId)
+            }.onSuccess { result ->
+                _newsState.value = _newsState.value.copy(
+                    isLoading = false,
+                    articles = result.articles,
+                    failedSources = result.failedSources,
+                    lastUpdatedMillis = result.fetchedAtMillis,
+                    errorMessage = if (result.articles.isEmpty() && result.failedSources.isNotEmpty()) {
+                        "Could not load feeds right now (${result.failedSources.joinToString(", ")})."
+                    } else null
+                )
+            }.onFailure { err ->
+                _newsState.value = _newsState.value.copy(
+                    isLoading = false,
+                    errorMessage = err.message ?: "Unable to fetch financial news."
+                )
+            }
+        }
+    }
+
+    // --- Online-Only FX Converter & Historical Rate Checker ---
+    fun loadFxPair(fromCode: String, toCode: String, range: FxHistoryRange) {
+        if (offlineOnlyKillSwitch) {
+            _fxConverterState.value = _fxConverterState.value.copy(
+                fromCode = fromCode,
+                toCode = toCode,
+                range = range,
+                isLoading = false,
+                errorMessage = "Offline Only Mode is active — live currency conversion is disabled."
+            )
+            return
+        }
+        fxFetchJob?.cancel()
+        fxFetchJob = viewModelScope.launch {
+            val pairChanged = _fxConverterState.value.fromCode != fromCode || _fxConverterState.value.toCode != toCode
+            _fxConverterState.value = _fxConverterState.value.copy(
+                fromCode = fromCode,
+                toCode = toCode,
+                range = range,
+                isLoading = true,
+                historicalDateQuote = if (pairChanged) null else _fxConverterState.value.historicalDateQuote,
+                errorMessage = null
+            )
+            runCatching {
+                fxRateService.fetchLiveAndHistory(fromCode, toCode, range)
+            }.onSuccess { snapshot ->
+                _fxConverterState.value = _fxConverterState.value.copy(
+                    isLoading = false,
+                    snapshot = snapshot,
+                    errorMessage = null
+                )
+            }.onFailure { err ->
+                _fxConverterState.value = _fxConverterState.value.copy(
+                    isLoading = false,
+                    errorMessage = err.message ?: "Unable to load exchange rate."
+                )
+            }
+        }
+    }
+
+    fun lookupHistoricalFxDate(dateMillis: Long) {
+        val current = _fxConverterState.value
+        if (offlineOnlyKillSwitch) {
+            _fxConverterState.value = current.copy(
+                isLoadingHistoricalDate = false,
+                errorMessage = "Offline Only Mode is active — historical lookup is disabled."
+            )
+            return
+        }
+        fxHistoricalJob?.cancel()
+        fxHistoricalJob = viewModelScope.launch {
+            _fxConverterState.value = _fxConverterState.value.copy(
+                isLoadingHistoricalDate = true,
+                errorMessage = null
+            )
+            runCatching {
+                fxRateService.fetchRateOnDate(current.fromCode, current.toCode, dateMillis)
+            }.onSuccess { quote ->
+                _fxConverterState.value = _fxConverterState.value.copy(
+                    isLoadingHistoricalDate = false,
+                    historicalDateQuote = quote
+                )
+            }.onFailure { err ->
+                _fxConverterState.value = _fxConverterState.value.copy(
+                    isLoadingHistoricalDate = false,
+                    errorMessage = err.message ?: "Unable to fetch historical rate for that date."
+                )
+            }
         }
     }
 

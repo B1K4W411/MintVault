@@ -583,14 +583,15 @@ fun CircularGoalRing(
     ringColor: Color,
     size: Dp = 64.dp,
     strokeWidth: Dp = 6.dp,
+    isPrivate: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val animatedProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
+        targetValue = if (isPrivate) 0f else progress.coerceIn(0f, 1f),
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "goalRing"
     )
-    val percentText = "${(progress * 100f).roundToInt().coerceAtMost(999)}%"
+    val percentText = if (isPrivate) "•••" else "${(progress * 100f).roundToInt().coerceAtMost(999)}%"
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val onSurface = MaterialTheme.colorScheme.onSurface
 

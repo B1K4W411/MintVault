@@ -162,7 +162,8 @@ fun GoalsScreen(
                             progress = progress,
                             ringColor = if (isCompleted) colors.primary else accent,
                             size = 64.dp,
-                            strokeWidth = 6.dp
+                            strokeWidth = 6.dp,
+                            isPrivate = isPrivate
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -206,7 +207,11 @@ fun GoalsScreen(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "${CurrencyUtils.formatUsdAsDisplay(goal.currentAmountUsd, currency, rates)} / ${CurrencyUtils.formatUsdAsDisplay(goal.targetAmountUsd, currency, rates)}",
+                                text = if (isPrivate) {
+                                    "•••••• / ••••••"
+                                } else {
+                                    "${CurrencyUtils.formatUsdAsDisplay(goal.currentAmountUsd, currency, rates)} / ${CurrencyUtils.formatUsdAsDisplay(goal.targetAmountUsd, currency, rates)}"
+                                },
                                 style = NumericTextStyles.figureMedium,
                                 color = colors.onSurface
                             )
@@ -242,7 +247,10 @@ fun GoalsScreen(
                                 Text(
                                     text = stringResource(
                                         R.string.remaining_debt_to_pay_off,
-                                        CurrencyUtils.formatUsdAsDisplay(remainingUsd, currency, rates)
+                                        CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(remainingUsd, currency, rates),
+                                            isPrivate
+                                        )
                                     ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.error
@@ -250,11 +258,15 @@ fun GoalsScreen(
                                 if (goal.paymentAmountUsd > 0.0) {
                                     val paymentsLeft = ceil(remainingUsd / goal.paymentAmountUsd).toInt().coerceAtLeast(1)
                                     Text(
-                                        text = stringResource(
-                                            R.string.payments_left_summary,
-                                            paymentsLeft,
-                                            CurrencyUtils.formatUsdAsDisplay(goal.paymentAmountUsd, currency, rates)
-                                        ),
+                                        text = if (isPrivate) {
+                                            "••••••"
+                                        } else {
+                                            stringResource(
+                                                R.string.payments_left_summary,
+                                                paymentsLeft,
+                                                CurrencyUtils.formatUsdAsDisplay(goal.paymentAmountUsd, currency, rates)
+                                            )
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.primary
                                     )
@@ -266,11 +278,17 @@ fun GoalsScreen(
                                     stringResource(
                                         R.string.goal_due_pace,
                                         DateUtils.formatShortDate(targetMs),
-                                        CurrencyUtils.formatUsdAsDisplay(perMonth, currency, rates, showDecimals = false)
+                                        CurrencyUtils.maskIfPrivate(
+                                            CurrencyUtils.formatUsdAsDisplay(perMonth, currency, rates, showDecimals = false),
+                                            isPrivate
+                                        )
                                     )
                                 } ?: stringResource(
                                     R.string.goal_left_to_reach,
-                                    CurrencyUtils.formatUsdAsDisplay(remainingUsd, currency, rates)
+                                    CurrencyUtils.maskIfPrivate(
+                                        CurrencyUtils.formatUsdAsDisplay(remainingUsd, currency, rates),
+                                        isPrivate
+                                    )
                                 )
 
                                 Text(
